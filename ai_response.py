@@ -6,7 +6,7 @@ from google.genai import types
 # Load API key
 load_dotenv()
 
-api_key = os.getenv("GEMINI_API_KEY")
+api_key = st.secrets["GEMINI_API_KEY"]
 
 # Connect to Gemini
 client = genai.Client(api_key=api_key) if api_key else None
