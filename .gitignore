@@ -4,3 +4,4 @@ tempCodeRunnerFile.py
 .venv/
 venv/
 .env
+.streamlit/secrets.toml
