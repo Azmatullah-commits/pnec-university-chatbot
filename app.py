@@ -20,6 +20,7 @@ import pandas as pd
 import streamlit as st
 
 from chatbot import find_answer
+from ai_response import analyze_form_image
 
 
 # ==========================================
@@ -780,6 +781,9 @@ if "messages" not in st.session_state:
 if "pending_prompt" not in st.session_state:
     st.session_state.pending_prompt = None
 
+if "document_analysis" not in st.session_state:
+    st.session_state.document_analysis = None
+
 
 # ==========================================
 # HELPER FUNCTIONS
@@ -800,6 +804,10 @@ def clear_conversation() -> None:
     st.session_state.messages = []
     st.session_state.pending_prompt = None
     st.toast("Conversation cleared")
+
+
+def clear_document_analysis():
+    st.session_state.document_analysis = None
 
 
 def render_stats(dataset_count: int) -> None:
@@ -925,6 +933,57 @@ if st.session_state.messages:
     st.caption("Ask follow-up questions — PNEC AI remembers the recent context of this chat.")
 
     render_conversation()
+
+
+# ==========================================
+# DOCUMENT HELPER
+# ==========================================
+
+st.divider()
+
+st.subheader("Understand a PNEC Document")
+st.write(
+    "Upload a clear picture of a form to get a simple explanation "
+    "of each field and what information it asks you to write."
+)
+st.caption(
+    "JPEG, PNG, or WebP; maximum 10 MB. The image is sent to Google's "
+    "Gemini API for analysis. Avoid uploading documents with private "
+    "information unless you have permission."
+)
+
+uploaded_document = st.file_uploader(
+    "Choose a document image",
+    type=["jpg", "jpeg", "png", "webp"],
+    accept_multiple_files=False,
+    key="document_upload",
+    on_change=clear_document_analysis
+)
+
+if uploaded_document is not None:
+    if uploaded_document.size > 10 * 1024 * 1024:
+        st.error("This image is larger than the 10 MB limit.")
+    elif st.button("Explain this document", key="analyze_document"):
+        try:
+            with st.spinner("Reading the document..."):
+                st.session_state.document_analysis = analyze_form_image(
+                    uploaded_document.getvalue(),
+                    uploaded_document.type
+                )
+        except Exception as error:
+            print("Document analysis error:", error)
+            if isinstance(error, (RuntimeError, ValueError)):
+                st.error(str(error))
+            else:
+                st.error(
+                    "Could not analyze this image. Please check your Gemini "
+                    "API configuration and connection, then try a clearer image."
+                )
+
+if st.session_state.document_analysis:
+    st.markdown("#### What the fields mean")
+    st.markdown(st.session_state.document_analysis)
+
 
 
 # ==========================================
