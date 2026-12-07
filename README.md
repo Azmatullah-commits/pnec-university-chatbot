@@ -14,6 +14,17 @@ Students sometimes face difficulty finding university information because it is 
 - Identify the category of a user's question.
 - Display relevant answers.
 - Handle questions that are not available in the dataset.
+- Upload a document image and get simple explanations of visible form fields.
+
+### Document image helper
+In the Streamlit app, upload a clear JPEG, PNG, or WebP image (up to 10 MB)
+and select **Explain this document**. Gemini reads the visible fields and
+explains what information each one asks for, using simple language and
+generic examples where helpful. Blurry or unclear text should be checked
+with the relevant PNEC office.
+
+The image is sent to Google's Gemini API for analysis. Avoid uploading
+documents containing private information unless you have permission.
 
 ## Technologies Used
 - Python
@@ -48,11 +59,13 @@ The project uses a CSV file containing questions, answers, categories and source
 ## How to Run the Project
 1. Clone this repository.
 2. Install the required Python libraries.
-3. Run the following command:
+3. Run the Streamlit app:
 
 ```bash
-python main.py
+streamlit run app.py
 ```
+
+To use the terminal chatbot instead, run `python main.py`.
 
 ## Project Status
 Currently under development. More features will be added as the project progresses.
