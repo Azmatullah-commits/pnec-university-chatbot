@@ -1,0 +1,5 @@
+google-genai==3.7.0
+numpy==2.2.6
+pandas==2.2.3
+python-dotenv==1.2.4
+scikit-learn==1.6.1
