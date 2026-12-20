@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import heapq
 import math
 import re
@@ -43,6 +44,40 @@ vocab = build_vocabulary(
     for value in data[column]
 )
 
+=======
+import pandas as pd
+import re
+
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+
+from train_model import predict_category
+from ai_response import generate_ai_response
+
+
+# Load PNEC dataset
+data = pd.read_csv("data/pnec_dataset.csv").fillna("")
+
+# Check required columns
+required_columns = ["question", "answer", "category"]
+
+for column in required_columns:
+    if column not in data.columns:
+        raise ValueError(
+            f"Missing required column: {column}"
+        )
+
+# Remove empty questions
+data["question"] = data["question"].astype(str)
+data["answer"] = data["answer"].astype(str)
+data["category"] = data["category"].astype(str)
+
+data = data[
+    (data["question"].str.strip() != "") &
+    (data["answer"].str.strip() != "")
+].reset_index(drop=True)
+
+>>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
 
 # Clean text
 def clean_text(text):
@@ -52,6 +87,7 @@ def clean_text(text):
     return text.strip()
 
 
+<<<<<<< HEAD
 # Prepare retrieval indexes.
 questions = data["question"].astype(str).tolist()
 normalized_questions = [normalize_index_text(question) for question in questions]
@@ -155,12 +191,30 @@ _retrieval_cache = OrderedDict()
 _retrieval_cache_hits = 0
 _retrieval_cache_misses = 0
 _retrieval_cache_lock = RLock()
+=======
+# Prepare dataset questions
+questions = data["question"].astype(str).tolist()
+cleaned_questions = [clean_text(q) for q in questions]
+
+
+# TF-IDF
+vectorizer = TfidfVectorizer(
+    ngram_range=(1, 2),
+    stop_words="english"
+)
+
+question_vectors = vectorizer.fit_transform(cleaned_questions)
+>>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
 
 
 # Identify question category
 def get_category(question):
 
+<<<<<<< HEAD
     q = normalize_query(question, vocab)
+=======
+    q = clean_text(question)
+>>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
 
     # Library
     if any(word in q for word in [
@@ -169,6 +223,7 @@ def get_category(question):
     ]):
         return ["Library"]
 
+<<<<<<< HEAD
     # Campus map and facilities
     if (
         any(phrase in q for phrase in [
@@ -181,6 +236,8 @@ def get_category(question):
     ):
         return ["Student Life"]
 
+=======
+>>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
     # Student life and food
     if any(word in q for word in [
         "sport", "sports", "gym", "gymnasium",
@@ -206,9 +263,12 @@ def get_category(question):
     ]):
         return ["Transport"]
 
+<<<<<<< HEAD
     if "merit" in q.split() or "selection list" in q or "closing merit" in q:
         return ["Admissions"]
 
+=======
+>>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
     # Computer Science
     if any(word in q for word in [
         "computer science", "cs department", "bscs",
@@ -264,6 +324,7 @@ def get_category(question):
         return ["General"]
 
 
+<<<<<<< HEAD
 _CONTEXT_REFERENCE_WORDS = frozenset({
     "it", "its", "they", "their", "that", "this", "them", "these", "those",
 })
@@ -839,11 +900,96 @@ def find_answer(
                 "suggested_categories": categories or [],
             },
         }
+=======
+# Resolve follow-up questions
+def resolve_follow_up(user_question, chat_history):
+
+    q = clean_text(user_question)
+
+    if not chat_history:
+        return user_question
+
+    follow_up_words = [
+        "it", "its", "they", "their", "there",
+        "that", "this", "them", "also", "more",
+        "number", "contact", "phone", "timings",
+        "hours", "location", "exact"
+    ]
+
+    is_follow_up = (
+        any(word in q.split() for word in follow_up_words)
+        or q.startswith(("what about", "and what", "how about"))
+    )
+
+    if not is_follow_up:
+        return user_question
+
+    # Find the latest topic from previous user messages
+    topics = {
+        "library": [
+            "library", "book", "books"
+        ],
+        "cafeteria": [
+            "cafeteria", "cafe", "canteen",
+            "food", "snacks"
+        ],
+        "hostel": [
+            "hostel", "dormitory", "accommodation"
+        ],
+        "computer science": [
+            "computer science", "bscs", "programming"
+        ]
+    }
+
+    topic = None
+
+    for message in reversed(chat_history):
+
+        if message.get("role") != "user":
+            continue
+
+        previous = clean_text(message.get("content", ""))
+
+        for name, keywords in topics.items():
+
+            if any(word in previous for word in keywords):
+                topic = name
+                break
+
+        if topic:
+            break
+
+    if not topic:
+        return user_question
+
+    # Expand follow-up using the remembered topic
+    if topic == "library":
+
+        if any(word in q for word in [
+            "contact", "phone", "number", "call", "email"
+        ]):
+            return "What is the PNEC library phone number?"
+
+        if any(word in q for word in [
+            "location", "where", "reach", "direction"
+        ]):
+            return "Where is the PNEC library located?"
+
+    return "PNEC " + topic + " " + user_question
+
+
+# Main chatbot function
+def find_answer(user_question, chat_history=None):
+>>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
 
     cleaned_input = clean_text(user_question)
 
     if not cleaned_input:
+<<<<<<< HEAD
         return finish("Please enter a valid question.")
+=======
+        return "Please enter a valid question."
+>>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
 
     # Greeting handling
     if cleaned_input in [
@@ -852,7 +998,11 @@ def find_answer(
         "good morning", "good afternoon",
         "good evening"
     ]:
+<<<<<<< HEAD
         return finish(
+=======
+        return (
+>>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
             "Hello! Welcome to PNEC AI. "
             "How can I help you with university life, "
             "academics, admissions or campus facilities?"
@@ -864,12 +1014,36 @@ def find_answer(
         "thnakyou", "thnkyou", "thx",
         "shukriya", "jazakallah"
     ]:
+<<<<<<< HEAD
         return finish(
+=======
+        return (
+>>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
             "You're most welcome! 😊 "
             "Feel free to ask me anything about PNEC. "
             "I'm here to help!"
         )
 
+<<<<<<< HEAD
+=======
+    # Unverified shop information
+    if "shop" in cleaned_input:
+        return (
+            "I'm not sure whether PNEC has a student shop. "
+            "I don't have verified information about it yet. "
+            "You can confirm this with the campus reception "
+            "or Student Affairs."
+        )
+
+    # Unknown facility protection
+    if "pool" in cleaned_input:
+        return (
+            "I don't have verified information about "
+            "a swimming pool at PNEC. You can confirm "
+            "available facilities with Student Affairs."
+        )
+
+>>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
     # General administration contact
     admin_words = [
         "administration", "admin office",
@@ -895,20 +1069,28 @@ def find_answer(
             )
         }]
 
+<<<<<<< HEAD
         return finish(
             generate_ai_response(
                 user_question, context, chat_history, use_gemini=use_gemini
             )
+=======
+        return generate_ai_response(
+            user_question, context, chat_history
+>>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
         )
 
     # Resolve follow-up question
     retrieval_question = resolve_follow_up(
         user_question, chat_history
     )
+<<<<<<< HEAD
     if use_llm_normalization:
         retrieval_question = normalize_query_with_gemini(
             retrieval_question, ACRONYM_MAP
         )
+=======
+>>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
 
     # Detect category
     categories = get_category(retrieval_question)
@@ -927,6 +1109,7 @@ def find_answer(
             )
         }]
 
+<<<<<<< HEAD
         return finish(
             generate_ai_response(
                 user_question, context, chat_history, use_gemini=use_gemini
@@ -979,3 +1162,117 @@ def find_answer(
         retrieval,
         categories,
     )
+=======
+        return generate_ai_response(
+            user_question, context, chat_history
+        )
+
+    # Retrieve category records
+    candidate_indices = data[
+        data["category"].isin(categories)
+    ].index.tolist()
+
+    # Avoid unrelated hostel records
+    if "hostel" not in cleaned_input:
+        candidate_indices = [
+            i for i in candidate_indices
+            if "hostel" not in cleaned_questions[i]
+        ]
+
+    # Special handling for library location questions
+    location_words = [
+        "where", "find", "located", "location",
+        "reach", "direction", "directions"
+    ]
+
+    if (
+        "library" in cleaned_input
+        and any(word in cleaned_input.split() for word in location_words)
+        and "book" not in cleaned_input
+    ):
+        location_indices = [
+            i for i in candidate_indices
+            if any(word in cleaned_questions[i].split()
+                   for word in location_words)
+            and "book" not in cleaned_questions[i]
+            and not any(word in cleaned_questions[i].split()
+                        for word in ["phone", "contact", "number", "email"])
+        ]
+
+        if location_indices:
+            candidate_indices = location_indices
+
+    if not candidate_indices:
+        return (
+            "I couldn't find verified information for this "
+            "question in my PNEC knowledge base."
+        )
+
+    # Expand food-related queries
+    search_input = clean_text(retrieval_question)
+
+    food_words = [
+        "food", "eat", "meal", "restaurant",
+        "dining", "cafe", "cafeteria",
+        "canteen", "snack", "refreshment"
+    ]
+
+    if any(word in cleaned_input for word in food_words):
+        search_input += (
+            " cafe cafeteria canteen snacks refreshments food"
+        )
+
+    # Calculate similarity
+    user_vector = vectorizer.transform([search_input])
+
+    similarity_scores = cosine_similarity(
+        user_vector,
+        question_vectors[candidate_indices]
+    )[0]
+
+    # Rank the most relevant records
+    ranked_results = sorted(
+        zip(candidate_indices, similarity_scores),
+        key=lambda item: item[1],
+        reverse=True
+    )
+
+    best_score = ranked_results[0][1]
+
+    print("\n--- Chatbot Retrieval ---")
+    print("Predicted Category:", categories)
+    print("Best Similarity:", round(best_score, 3))
+    print("Matched Question:", data.iloc[ranked_results[0][0]]["question"])
+
+    # Reject unrelated questions
+    if best_score < 0.20:
+        return (
+            "I couldn't find enough verified PNEC information "
+            "to answer that question confidently."
+        )
+
+    # Get up to 3 relevant records
+    retrieved_context = []
+
+    for index, score in ranked_results[:3]:
+
+        if score >= max(0.12, best_score * 0.55):
+
+            retrieved_context.append({
+                "question": data.iloc[index]["question"],
+                "answer": data.iloc[index]["answer"]
+            })
+
+    # Generate natural conversational response
+    if not retrieved_context:
+        return (
+            "I couldn't find enough verified information "
+            "to answer your question confidently."
+        )
+
+    return generate_ai_response(
+        user_question,
+        retrieved_context,
+        chat_history
+    )
+>>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Byte-compiled / cache
 __pycache__/
 *.py[cod]
@@ -58,3 +59,12 @@ build/
 tmp/
 temp/
 *.tmp
+=======
+__pycache__/
+*.py[cod]
+tempCodeRunnerFile.py
+.venv/
+venv/
+.env
+.streamlit/secrets.toml
+>>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
