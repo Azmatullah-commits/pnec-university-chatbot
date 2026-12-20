@@ -1,0 +1,1517 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#03508B">
+  <title>AskNUST — PNEC Student Assistant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #03508B;
+      --primary-dark: #1B3A7C;
+      --secondary: #4BA6DA;
+      --bg: #FFFFFF;
+      --surface: #F4F7FA;
+      --border: #E1E8F0;
+      --text: #1A2433;
+      --text-muted: #64748B;
+      font-family: "Inter", sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    button,
+    textarea {
+      font: inherit;
+    }
+
+    button {
+      color: inherit;
+    }
+
+    .app-shell {
+      display: flex;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    .topbar {
+      z-index: 1;
+      display: flex;
+      min-height: 66px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 32px;
+      background: var(--primary);
+      color: var(--bg);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .new-chat-button {
+      display: inline-flex;
+      min-height: 38px;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 0 11px;
+      border: 1px solid rgb(255 255 255 / 32%);
+      border-radius: 12px;
+      background: rgb(255 255 255 / 10%);
+      color: var(--bg);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .new-chat-button:hover:not(:disabled) {
+      border-color: rgb(255 255 255 / 60%);
+      background: rgb(255 255 255 / 18%);
+    }
+
+    .new-chat-button:disabled {
+      cursor: default;
+      opacity: 0.55;
+    }
+
+    .new-chat-button svg {
+      width: 17px;
+      height: 17px;
+      flex: 0 0 17px;
+    }
+
+    .history-overlay {
+      position: fixed;
+      z-index: 5;
+      inset: 0;
+      display: flex;
+      justify-content: flex-end;
+      background: rgb(15 23 42 / 38%);
+      animation: message-in 140ms ease-out both;
+    }
+
+    .history-panel {
+      display: flex;
+      width: min(400px, 100%);
+      height: 100%;
+      flex-direction: column;
+      padding: 22px;
+      background: var(--bg);
+      box-shadow: -12px 0 36px rgb(15 23 42 / 14%);
+    }
+
+    .history-panel-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .history-panel-header h2 {
+      margin: 0;
+      color: var(--primary-dark);
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+    }
+
+    .history-panel-header p {
+      margin: 6px 0 0;
+      color: var(--text-muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .history-close,
+    .history-delete {
+      display: grid;
+      width: 36px;
+      height: 36px;
+      flex: 0 0 36px;
+      place-items: center;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      background: var(--bg);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .history-close:hover,
+    .history-delete:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .history-close svg,
+    .history-delete svg {
+      width: 17px;
+      height: 17px;
+    }
+
+    .history-close:focus-visible,
+    .history-delete:focus-visible,
+    .history-open:focus-visible {
+      outline: 3px solid var(--secondary);
+      outline-offset: 2px;
+    }
+
+    .history-storage-status {
+      margin: 14px 0 0;
+      padding: 10px 12px;
+      border: 1px solid #F3C8C8;
+      border-radius: 10px;
+      background: #FFF7F7;
+      color: #8A2929;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .history-list {
+      min-height: 0;
+      flex: 1;
+      overflow-y: auto;
+      padding-top: 8px;
+    }
+
+    .history-empty {
+      margin: 28px 4px;
+      color: var(--text-muted);
+      font-size: 13px;
+      line-height: 1.6;
+      text-align: center;
+    }
+
+    .history-entry {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .history-open {
+      display: flex;
+      min-width: 0;
+      flex: 1;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 5px;
+      padding: 8px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .history-open:hover {
+      background: var(--surface);
+    }
+
+    .history-title {
+      width: 100%;
+      overflow: hidden;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .history-meta {
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+
+    .history-note {
+      margin: 12px 2px 0;
+      color: var(--text-muted);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      text-decoration: none;
+    }
+
+    .brand-logo {
+      display: block;
+      width: 68px;
+      height: 50px;
+      filter: brightness(1.5) saturate(1.05);
+      object-fit: contain;
+    }
+
+    .institution-logos {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    main {
+      position: relative;
+      display: flex;
+      width: 100%;
+      min-height: 0;
+      flex: 1;
+      flex-direction: column;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    main::before {
+      position: absolute;
+      z-index: 0;
+      inset: 0;
+      background-image: url("assets/asknust-logo.webp");
+      background-position: center;
+      background-repeat: no-repeat;
+      background-size: min(48vw, 380px);
+      content: "";
+      opacity: 0.02;
+      pointer-events: none;
+    }
+
+    .welcome {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      width: min(100% - 32px, 720px);
+      min-height: 0;
+      flex: 1;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 36px 0 28px;
+      text-align: center;
+    }
+
+    .welcome-logo {
+      display: block;
+      width: min(150px, 42vw);
+      height: 114px;
+      margin: 0 0 12px;
+      object-fit: contain;
+    }
+
+    .institution-logo-frame {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      flex: 0 0 42px;
+      place-items: center;
+      padding: 3px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+
+    .topbar .institution-logo-frame {
+      width: 44px;
+      height: 44px;
+      flex-basis: 44px;
+      border-color: transparent;
+      background: transparent;
+    }
+
+    .institution-logo {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    h1 {
+      max-width: 600px;
+      margin: 0;
+      color: var(--primary-dark);
+      font-size: clamp(24px, 4vw, 34px);
+      font-weight: 600;
+      letter-spacing: -0.045em;
+      line-height: 1.25;
+    }
+
+    .suggestions {
+      display: grid;
+      width: min(100%, 560px);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .suggestion {
+      min-height: 48px;
+      padding: 11px 15px;
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      background: var(--bg);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      text-align: left;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+
+    .suggestion:hover {
+      border-color: var(--secondary);
+      background: color-mix(in srgb, var(--secondary) 12%, var(--bg));
+      color: var(--primary-dark);
+    }
+
+    .suggestion:focus-visible,
+    .send-button:focus-visible,
+    .new-chat-button:focus-visible,
+    .attachment-button:focus-visible,
+    .attachment-remove:focus-visible {
+      outline: 3px solid var(--secondary);
+      outline-offset: 2px;
+    }
+
+    .conversation {
+      position: relative;
+      z-index: 1;
+      display: none;
+      width: min(100% - 32px, 760px);
+      min-height: 0;
+      flex: 1;
+      flex-direction: column;
+      gap: 22px;
+      overflow-x: hidden;
+      overflow-y: auto;
+      padding: 30px 4px 24px;
+      scroll-behavior: smooth;
+      scrollbar-color: var(--border) transparent;
+      scrollbar-width: thin;
+    }
+
+    .conversation.is-active {
+      display: flex;
+    }
+
+    .message {
+      display: flex;
+      max-width: 88%;
+      flex-direction: column;
+      gap: 6px;
+      animation: message-in 180ms ease-out both;
+    }
+
+    .message.user {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+
+    .message.assistant {
+      align-self: flex-start;
+      align-items: flex-start;
+    }
+
+    .message-bubble {
+      padding: 13px 16px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.65;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+
+    .message.user .message-bubble {
+      border-color: var(--primary);
+      border-bottom-right-radius: 5px;
+      background: var(--primary);
+      color: var(--bg);
+    }
+
+    .message.assistant .message-bubble {
+      border-bottom-left-radius: 5px;
+    }
+
+    .message-time {
+      padding: 0 4px;
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+
+    .typing-indicator {
+      display: flex;
+      min-width: 68px;
+      align-items: center;
+      gap: 5px;
+      padding: 15px 16px;
+    }
+
+    .typing-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--secondary);
+      animation: typing 1.1s infinite ease-in-out;
+    }
+
+    .typing-dot:nth-child(2) {
+      animation-delay: 140ms;
+    }
+
+    .typing-dot:nth-child(3) {
+      animation-delay: 280ms;
+    }
+
+    .composer-area {
+      z-index: 1;
+      width: 100%;
+      flex: 0 0 auto;
+      padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+      background: var(--bg);
+    }
+
+    .composer {
+      display: flex;
+      width: min(100%, 760px);
+      min-height: 58px;
+      align-items: flex-end;
+      gap: 8px;
+      margin: 0 auto;
+      padding: 7px 8px;
+      border: 1px solid var(--border);
+      border-radius: 17px;
+      background: var(--surface);
+      transition: border-color 140ms ease, box-shadow 140ms ease;
+    }
+
+    .composer:focus-within {
+      border-color: var(--secondary);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--secondary) 20%, transparent);
+    }
+
+    .attachment-button {
+      display: grid;
+      width: 40px;
+      height: 42px;
+      flex: 0 0 40px;
+      place-items: center;
+      border: 0;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+
+    .attachment-button:hover:not(:disabled) {
+      background: var(--bg);
+      color: var(--primary);
+    }
+
+    .attachment-button:disabled {
+      cursor: default;
+      opacity: 0.5;
+    }
+
+    .attachment-button svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .attachment-preview {
+      display: flex;
+      width: min(100%, 760px);
+      min-height: 34px;
+      align-items: center;
+      gap: 8px;
+      margin: 0 auto 8px;
+      padding: 4px 8px 4px 12px;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      background: var(--bg);
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .attachment-name {
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .attachment-remove {
+      display: grid;
+      width: 26px;
+      height: 26px;
+      flex: 0 0 26px;
+      place-items: center;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .attachment-remove:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .attachment-remove svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    .message-input {
+      display: block;
+      width: 100%;
+      min-height: 42px;
+      max-height: 144px;
+      flex: 1;
+      resize: none;
+      overflow-y: auto;
+      padding: 11px 0 9px;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .message-input::placeholder {
+      color: var(--text-muted);
+      opacity: 1;
+    }
+
+    .send-button {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      flex: 0 0 42px;
+      place-items: center;
+      border: 0;
+      border-radius: 50%;
+      background: var(--primary);
+      color: var(--bg);
+      cursor: pointer;
+      transition: background-color 140ms ease, transform 140ms ease;
+    }
+
+    .send-button:hover:not(:disabled) {
+      background: var(--primary-dark);
+    }
+
+    .send-button:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .send-button:disabled {
+      cursor: default;
+      opacity: 0.55;
+    }
+
+    .send-button svg {
+      width: 19px;
+      height: 19px;
+    }
+
+    .disclaimer {
+      max-width: 760px;
+      margin: 10px auto 0;
+      color: var(--text-muted);
+      font-size: 11px;
+      line-height: 1.5;
+      text-align: center;
+    }
+
+    .autocomplete-list {
+      display: grid;
+      width: min(100%, 760px);
+      max-height: 210px;
+      gap: 2px;
+      overflow-y: auto;
+      margin: 0 auto 8px;
+      padding: 5px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg);
+      box-shadow: 0 8px 24px rgb(15 23 42 / 10%);
+    }
+
+    .autocomplete-option {
+      width: 100%;
+      padding: 9px 11px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+      font-size: 12px;
+      text-align: left;
+    }
+
+    .autocomplete-option:hover,
+    .autocomplete-option:focus-visible {
+      outline: 0;
+      background: var(--surface);
+    }
+
+    .source-details {
+      max-width: 100%;
+      padding: 0 4px;
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+
+    .source-details summary {
+      cursor: pointer;
+    }
+
+    .matched-source {
+      margin-top: 8px;
+      padding: 9px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--bg);
+      line-height: 1.5;
+    }
+
+    .matched-source p {
+      margin: 4px 0;
+    }
+
+    @keyframes typing {
+      0%, 60%, 100% {
+        opacity: 0.42;
+        transform: translateY(0);
+      }
+      30% {
+        opacity: 1;
+        transform: translateY(-4px);
+      }
+    }
+
+    @keyframes message-in {
+      from {
+        opacity: 0;
+        transform: translateY(5px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (max-width: 560px) {
+      .topbar {
+        min-height: 60px;
+        padding: 0 12px;
+      }
+
+      .topbar-actions {
+        gap: 4px;
+      }
+
+      .new-chat-button {
+        width: 38px;
+        min-height: 38px;
+        padding: 0;
+        border-radius: 11px;
+      }
+
+      .new-chat-label {
+        display: none;
+      }
+
+      .history-panel {
+        padding: 18px 16px;
+      }
+
+      .institution-logos {
+        gap: 4px;
+      }
+
+      .brand-logo {
+        width: 60px;
+        height: 48px;
+      }
+
+      .welcome {
+        width: min(100% - 36px, 720px);
+        padding: 24px 0;
+      }
+
+      .welcome-logo {
+        width: min(126px, 38vw);
+        height: 96px;
+      }
+
+      .suggestions {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+
+      .suggestion {
+        min-height: 44px;
+      }
+
+      .conversation {
+        width: min(100% - 24px, 760px);
+        gap: 17px;
+        padding-top: 20px;
+      }
+
+      .message {
+        max-width: 94%;
+      }
+
+      .composer-area {
+        padding-right: 12px;
+        padding-left: 12px;
+      }
+
+      .attachment-button {
+        width: 36px;
+        flex-basis: 36px;
+      }
+
+      .composer {
+        gap: 5px;
+      }
+
+      .disclaimer {
+        max-width: 380px;
+        font-size: 10px;
+      }
+    }
+
+    @media (max-width: 560px) and (max-height: 700px) {
+      .welcome {
+        justify-content: flex-start;
+        overflow-y: auto;
+        padding: 6px 0;
+      }
+
+      .welcome-logo {
+        width: min(100px, 30vw);
+        height: 68px;
+        margin-bottom: 4px;
+      }
+
+      h1 {
+        font-size: 20px;
+        line-height: 1.15;
+      }
+
+      .suggestions {
+        gap: 6px;
+        margin-top: 6px;
+      }
+
+      .suggestion {
+        min-height: 38px;
+        padding: 8px 12px;
+        font-size: 12px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="AskNUST home">
+        <img class="brand-logo" src="assets/asknust-logo.webp" alt="AskNUST">
+      </a>
+      <div class="topbar-actions">
+        <div class="institution-logos" role="group" aria-label="NUST logo">
+          <span class="institution-logo-frame">
+            <img class="institution-logo" src="assets/nust-emblem.webp" alt="National University of Sciences and Technology emblem">
+          </span>
+        </div>
+        <button class="new-chat-button" id="history-button" type="button" aria-label="Chat history" title="Chat history" aria-controls="history-overlay" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 8v4l2.7 1.7M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+          <span class="new-chat-label">History</span>
+        </button>
+        <button class="new-chat-button" id="new-chat-button" type="button" aria-label="Start a new chat" title="Start a new chat">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 5H6.5A2.5 2.5 0 0 0 4 7.5v10A2.5 2.5 0 0 0 6.5 20h10a2.5 2.5 0 0 0 2.5-2.5V12M13 4h7v7M20 4l-9 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+          <span class="new-chat-label">New chat</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="history-overlay" id="history-overlay" hidden>
+      <aside class="history-panel" role="dialog" aria-modal="true" aria-labelledby="history-title">
+        <div class="history-panel-header">
+          <div>
+            <h2 id="history-title">Chat history</h2>
+            <p>Pick up a previous conversation.</p>
+          </div>
+          <button class="history-close" id="history-close" type="button" aria-label="Close chat history" title="Close">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+            </svg>
+          </button>
+        </div>
+        <p class="history-storage-status" id="history-storage-status" role="status" hidden></p>
+        <div class="history-list" id="history-list"></div>
+        <p class="history-note">Saved only in this browser. Attached files are not saved.</p>
+      </aside>
+    </div>
+
+    <main>
+      <section class="welcome" id="welcome" aria-labelledby="welcome-title">
+        <img class="welcome-logo" src="assets/asknust-logo.webp" alt="AskNUST project logo">
+        <h1 id="welcome-title">Ask me anything about NUST PNEC</h1>
+        <div class="suggestions" aria-label="Suggested questions">
+          <button class="suggestion" type="button">Admission requirements</button>
+          <button class="suggestion" type="button">Fee structure</button>
+          <button class="suggestion" type="button">Hostel &amp; transport</button>
+          <button class="suggestion" type="button">hostel mess timings at PNEC</button>
+        </div>
+      </section>
+
+      <section class="conversation" id="conversation" aria-label="Chat messages" aria-live="polite"></section>
+    </main>
+
+    <footer class="composer-area">
+      <div class="attachment-preview" id="attachment-preview" role="status" hidden>
+        <span class="attachment-name" id="attachment-name"></span>
+        <button class="attachment-remove" id="attachment-remove" type="button" aria-label="Remove attachment" title="Remove attachment">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+        </button>
+      </div>
+      <form class="composer" id="chat-form">
+        <input id="attachment-input" type="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" hidden>
+        <button class="attachment-button" id="attachment-button" type="button" aria-label="Attach a document" title="Attach a PDF, JPEG, PNG, or WebP document">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="m21.4 11.1-8.5 8.5a5 5 0 0 1-7.1-7.1l8.8-8.8a3.3 3.3 0 0 1 4.7 4.7l-8.9 8.9a1.7 1.7 0 0 1-2.4-2.4l8.1-8.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </button>
+        <textarea
+          class="message-input"
+          id="message-input"
+          rows="1"
+          aria-label="Your message"
+          placeholder="Ask a question about NUST PNEC..."
+        ></textarea>
+        <button class="send-button" id="send-button" type="submit" aria-label="Send message" disabled>
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 19V5M6.5 10.5 12 5l5.5 5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </button>
+      </form>
+      <div class="autocomplete-list" id="autocomplete-list" role="listbox" hidden></div>
+      <p class="disclaimer">AskNUST can make mistakes. Verify important info with the official NUST PNEC office.</p>
+    </footer>
+  </div>
+
+  <script>
+    const form = document.querySelector("#chat-form");
+    const input = document.querySelector("#message-input");
+    const sendButton = document.querySelector("#send-button");
+    const newChatButton = document.querySelector("#new-chat-button");
+    const historyButton = document.querySelector("#history-button");
+    const historyOverlay = document.querySelector("#history-overlay");
+    const historyCloseButton = document.querySelector("#history-close");
+    const historyList = document.querySelector("#history-list");
+    const historyStorageStatus = document.querySelector("#history-storage-status");
+    const attachmentButton = document.querySelector("#attachment-button");
+    const attachmentInput = document.querySelector("#attachment-input");
+    const attachmentPreview = document.querySelector("#attachment-preview");
+    const attachmentName = document.querySelector("#attachment-name");
+    const attachmentRemove = document.querySelector("#attachment-remove");
+    const autocompleteList = document.querySelector("#autocomplete-list");
+    const welcome = document.querySelector("#welcome");
+    const conversation = document.querySelector("#conversation");
+    const conversationHistory = [];
+    const conversationMessages = [];
+    const historyStorageKey = "asknust.chat-history.v1";
+    const maxSavedConversations = 20;
+    const maxSavedMessages = 30;
+    const maxSavedMessageLength = 4000;
+    let replyPending = false;
+    let currentConversationId = null;
+    let historyStorageError = "";
+    let savedConversations = [];
+    let selectedFile = null;
+    let suggestionTimer = null;
+    let suggestionController = null;
+    const maxFileBytes = 8 * 1024 * 1024;
+    const supportedFileTypes = new Set([
+      "application/pdf",
+      "image/jpeg",
+      "image/png",
+      "image/webp"
+    ]);
+
+    function getFileMimeType(file) {
+      if (supportedFileTypes.has(file.type)) return file.type;
+      if (file.name.toLowerCase().endsWith(".pdf")) return "application/pdf";
+      return null;
+    }
+
+    function cleanSavedMessages(messages) {
+      if (!Array.isArray(messages)) return [];
+      return messages
+        .filter(message =>
+          message
+          && (message.role === "user" || message.role === "assistant")
+          && typeof message.content === "string"
+        )
+        .slice(-maxSavedMessages)
+        .map(message => ({
+          role: message.role,
+          content: message.content.slice(-maxSavedMessageLength)
+        }));
+    }
+
+    function loadSavedConversations() {
+      try {
+        const serialized = localStorage.getItem(historyStorageKey);
+        if (!serialized) return [];
+        const records = JSON.parse(serialized);
+        if (!Array.isArray(records)) {
+          throw new TypeError("Saved chat history must be a list.");
+        }
+
+        return records
+          .filter(record =>
+            record
+            && typeof record.id === "string"
+            && Array.isArray(record.messages)
+          )
+          .map(record => ({
+            id: record.id,
+            title: typeof record.title === "string" ? record.title : "Saved chat",
+            updatedAt: typeof record.updatedAt === "string" ? record.updatedAt : "",
+            messages: cleanSavedMessages(record.messages),
+            history: cleanSavedMessages(record.history)
+          }))
+          .filter(record => record.messages.length > 0)
+          .slice(0, maxSavedConversations);
+      } catch (error) {
+        historyStorageError = "Saved chats couldn't be loaded from this browser.";
+        console.error("AskNUST history load error:", error);
+        return [];
+      }
+    }
+
+    function storeSavedConversations() {
+      try {
+        localStorage.setItem(historyStorageKey, JSON.stringify(savedConversations));
+        historyStorageError = "";
+      } catch (error) {
+        historyStorageError = "Chat history couldn't be saved in this browser.";
+        console.error("AskNUST history save error:", error);
+      }
+    }
+
+    function saveCurrentConversation() {
+      if (conversationMessages.length === 0) return;
+      const messages = cleanSavedMessages(conversationMessages);
+      const firstUserMessage = messages.find(message => message.role === "user");
+      if (!firstUserMessage) return;
+
+      if (!currentConversationId) {
+        currentConversationId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+      }
+
+      const title = firstUserMessage.content.replace(/\s+/g, " ").trim().slice(0, 80);
+      const record = {
+        id: currentConversationId,
+        title: title || "New chat",
+        updatedAt: new Date().toISOString(),
+        messages,
+        history: cleanSavedMessages(conversationHistory)
+      };
+      savedConversations = [
+        record,
+        ...savedConversations.filter(item => item.id !== currentConversationId)
+      ].slice(0, maxSavedConversations);
+      storeSavedConversations();
+      if (!historyOverlay.hidden) renderHistoryPanel();
+    }
+
+    function formatHistoryDate(value) {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return "Saved conversation";
+      return date.toLocaleString(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short"
+      });
+    }
+
+    function renderHistoryPanel() {
+      historyList.replaceChildren();
+      historyStorageStatus.textContent = historyStorageError;
+      historyStorageStatus.hidden = !historyStorageError;
+
+      if (savedConversations.length === 0) {
+        const emptyState = document.createElement("p");
+        emptyState.className = "history-empty";
+        emptyState.textContent = "Your conversations will appear here after you start chatting.";
+        historyList.append(emptyState);
+        return;
+      }
+
+      savedConversations.forEach(record => {
+        const entry = document.createElement("article");
+        entry.className = "history-entry";
+
+        const openButton = document.createElement("button");
+        openButton.className = "history-open";
+        openButton.type = "button";
+        openButton.setAttribute("aria-label", `Open chat: ${record.title}`);
+
+        const title = document.createElement("span");
+        title.className = "history-title";
+        title.textContent = record.title;
+
+        const meta = document.createElement("span");
+        meta.className = "history-meta";
+        const messageCount = record.messages.length;
+        meta.textContent = `${formatHistoryDate(record.updatedAt)} · ${messageCount} ${messageCount === 1 ? "message" : "messages"}`;
+        openButton.append(title, meta);
+        openButton.addEventListener("click", () => openSavedConversation(record.id));
+
+        const deleteButton = document.createElement("button");
+        deleteButton.className = "history-delete";
+        deleteButton.type = "button";
+        deleteButton.setAttribute("aria-label", `Delete chat: ${record.title}`);
+        deleteButton.title = "Delete chat";
+        deleteButton.disabled = replyPending;
+        deleteButton.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 4v5m4-5v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
+        deleteButton.addEventListener("click", () => deleteSavedConversation(record.id));
+
+        entry.append(openButton, deleteButton);
+        historyList.append(entry);
+      });
+    }
+
+    function openHistoryPanel() {
+      if (replyPending) return;
+      renderHistoryPanel();
+      historyOverlay.hidden = false;
+      historyButton.setAttribute("aria-expanded", "true");
+      historyCloseButton.focus();
+    }
+
+    function closeHistoryPanel(restoreFocus) {
+      historyOverlay.hidden = true;
+      historyButton.setAttribute("aria-expanded", "false");
+      if (restoreFocus) historyButton.focus();
+    }
+
+    function openSavedConversation(id) {
+      if (replyPending) return;
+      const record = savedConversations.find(item => item.id === id);
+      if (!record) return;
+
+      currentConversationId = record.id;
+      conversationHistory.splice(0, conversationHistory.length, ...record.history);
+      conversationMessages.length = 0;
+      conversation.replaceChildren();
+      welcome.hidden = true;
+      conversation.classList.add("is-active");
+      input.value = "";
+      input.style.height = "auto";
+      clearAttachment();
+      record.messages.forEach(message => addMessage(message.role, message.content));
+      closeHistoryPanel(false);
+      input.focus();
+    }
+
+    function deleteSavedConversation(id) {
+      if (replyPending) return;
+      savedConversations = savedConversations.filter(record => record.id !== id);
+      storeSavedConversations();
+
+      if (currentConversationId === id) {
+        currentConversationId = null;
+        conversationHistory.length = 0;
+        conversationMessages.length = 0;
+        conversation.replaceChildren();
+        conversation.classList.remove("is-active");
+        welcome.hidden = false;
+        clearAttachment();
+      }
+      renderHistoryPanel();
+    }
+
+    savedConversations = loadSavedConversations();
+
+    function currentTime() {
+      return new Intl.DateTimeFormat(undefined, {
+        hour: "numeric",
+        minute: "2-digit"
+      }).format(new Date());
+    }
+
+    function scrollToLatest() {
+      conversation.scrollTo({
+        top: conversation.scrollHeight,
+        behavior: "smooth"
+      });
+    }
+
+    function addMessage(role, text) {
+      const message = document.createElement("article");
+      message.className = `message ${role}`;
+
+      const bubble = document.createElement("div");
+      bubble.className = "message-bubble";
+      bubble.textContent = text;
+
+      const time = document.createElement("time");
+      time.className = "message-time";
+      time.dateTime = new Date().toISOString();
+      time.textContent = currentTime();
+
+      message.append(bubble, time);
+      conversation.append(message);
+      conversationMessages.push({ role, content: text });
+      scrollToLatest();
+    }
+
+    function addAssistantDetails(message, details) {
+      if (!Array.isArray(details?.sources) || details.sources.length === 0) return;
+      const disclosure = document.createElement("details");
+      disclosure.className = "source-details";
+      const summary = document.createElement("summary");
+      summary.textContent = `Matched sources (${details.sources.length})`;
+      disclosure.append(summary);
+
+      details.sources.forEach(source => {
+        const card = document.createElement("article");
+        card.className = "matched-source";
+        const category = document.createElement("p");
+        category.textContent = source.category || "PNEC information";
+        const question = document.createElement("p");
+        question.textContent = source.question || "";
+        const answer = document.createElement("p");
+        answer.textContent = source.answer || "";
+        card.append(category, question, answer);
+        if (typeof source.url === "string" && /^https?:\/\//i.test(source.url)) {
+          const link = document.createElement("a");
+          link.href = source.url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = "Open source";
+          card.append(link);
+        }
+        disclosure.append(card);
+      });
+      message.append(disclosure);
+    }
+
+    function hideAutocomplete() {
+      autocompleteList.replaceChildren();
+      autocompleteList.hidden = true;
+      if (suggestionController) suggestionController.abort();
+    }
+
+    function renderAutocomplete(suggestions) {
+      autocompleteList.replaceChildren();
+      if (!Array.isArray(suggestions) || suggestions.length === 0) {
+        autocompleteList.hidden = true;
+        return;
+      }
+      suggestions.forEach(suggestion => {
+        const option = document.createElement("button");
+        option.className = "autocomplete-option";
+        option.type = "button";
+        option.setAttribute("role", "option");
+        option.textContent = suggestion;
+        option.addEventListener("click", () => {
+          input.value = suggestion;
+          input.style.height = "auto";
+          input.style.height = `${Math.min(input.scrollHeight, 144)}px`;
+          updateSendButton();
+          hideAutocomplete();
+          input.focus();
+        });
+        autocompleteList.append(option);
+      });
+      autocompleteList.hidden = false;
+    }
+
+    function scheduleAutocomplete() {
+      if (suggestionTimer) clearTimeout(suggestionTimer);
+      if (replyPending || selectedFile || input.value.trim().length < 2) {
+        hideAutocomplete();
+        return;
+      }
+      suggestionTimer = setTimeout(async () => {
+        if (suggestionController) suggestionController.abort();
+        suggestionController = new AbortController();
+        try {
+          const params = new URLSearchParams({ q: input.value.trim() });
+          const response = await fetch(`/api/suggest?${params}`, {
+            signal: suggestionController.signal
+          });
+          const payload = await response.json();
+          if (!response.ok) throw new Error(payload.error || "Suggestions unavailable.");
+          renderAutocomplete(payload.suggestions);
+        } catch (error) {
+          if (error.name !== "AbortError") {
+            console.error("AskNUST suggestions error:", error);
+            hideAutocomplete();
+          }
+        }
+      }, 180);
+    }
+
+    function showTypingIndicator() {
+      const message = document.createElement("article");
+      message.className = "message assistant";
+      message.setAttribute("aria-label", "AskNUST is typing");
+
+      const bubble = document.createElement("div");
+      bubble.className = "message-bubble typing-indicator";
+      bubble.innerHTML = '<span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>';
+      message.append(bubble);
+      conversation.append(message);
+      scrollToLatest();
+      return message;
+    }
+
+    async function fileToBase64(file) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let binary = "";
+      const chunkSize = 0x8000;
+      for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+        binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+      }
+      return btoa(binary);
+    }
+
+    async function getBotReply(message, history, attachmentFile) {
+      const requestBody = { message, history };
+      if (attachmentFile) {
+        requestBody.attachment = {
+          mimeType: getFileMimeType(attachmentFile),
+          data: await fileToBase64(attachmentFile)
+        };
+      }
+
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(requestBody)
+      });
+      const payload = await response.json();
+
+      if (!response.ok) {
+        throw new Error(payload.error || "Could not get an answer.");
+      }
+      if (typeof payload.reply !== "string" || !payload.reply.trim()) {
+        throw new Error("The FAQ service returned an empty answer.");
+      }
+
+      return {
+        reply: payload.reply.trim(),
+        sources: Array.isArray(payload.sources) ? payload.sources : []
+      };
+    }
+
+    function updateSendButton() {
+      sendButton.disabled = (!input.value.trim() && !selectedFile) || replyPending;
+    }
+
+    function clearAttachment() {
+      selectedFile = null;
+      attachmentInput.value = "";
+      attachmentName.textContent = "";
+      attachmentPreview.hidden = true;
+      updateSendButton();
+    }
+
+    function startNewChat() {
+      if (replyPending) return;
+      conversationHistory.length = 0;
+      conversationMessages.length = 0;
+      currentConversationId = null;
+      conversation.replaceChildren();
+      conversation.classList.remove("is-active");
+      welcome.hidden = false;
+      input.value = "";
+      input.style.height = "auto";
+      clearAttachment();
+      updateSendButton();
+      input.focus();
+    }
+
+    async function sendMessage(text) {
+      const message = text.trim();
+      const attachmentFile = selectedFile;
+      if ((!message && !attachmentFile) || replyPending) return;
+      const requestMessage = message || "Please explain this document.";
+      const displayMessage = attachmentFile
+        ? `${attachmentFile.name}\n${requestMessage}`
+        : message;
+
+      welcome.hidden = true;
+      hideAutocomplete();
+      conversation.classList.add("is-active");
+      addMessage("user", displayMessage);
+      const previousHistory = conversationHistory.slice(-10);
+      conversationHistory.push({ role: "user", content: displayMessage });
+      saveCurrentConversation();
+      input.value = "";
+      input.style.height = "auto";
+      replyPending = true;
+      newChatButton.disabled = true;
+      historyButton.disabled = true;
+      attachmentButton.disabled = true;
+      clearAttachment();
+      updateSendButton();
+
+      const typingMessage = showTypingIndicator();
+      try {
+        const response = await getBotReply(requestMessage, previousHistory, attachmentFile);
+        typingMessage.remove();
+        addMessage("assistant", response.reply);
+        addAssistantDetails(conversation.lastElementChild, response);
+        conversationHistory.push({ role: "assistant", content: response.reply });
+        saveCurrentConversation();
+      } catch (error) {
+        typingMessage.remove();
+        const errorMessage = error instanceof Error && error.message
+          ? error.message
+          : "Sorry, I couldn't get an answer right now. Please try again.";
+        addMessage("assistant", errorMessage);
+        saveCurrentConversation();
+        console.error("AskNUST reply error:", error);
+      } finally {
+        replyPending = false;
+        newChatButton.disabled = false;
+        historyButton.disabled = false;
+        attachmentButton.disabled = false;
+        updateSendButton();
+        scheduleAutocomplete();
+        input.focus();
+      }
+    }
+
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      void sendMessage(input.value);
+    });
+
+    input.addEventListener("input", () => {
+      input.style.height = "auto";
+      input.style.height = `${Math.min(input.scrollHeight, 144)}px`;
+      updateSendButton();
+      scheduleAutocomplete();
+    });
+
+    input.addEventListener("keydown", event => {
+      if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    });
+
+    document.querySelectorAll(".suggestion").forEach(button => {
+      button.addEventListener("click", () => {
+        void sendMessage(button.textContent);
+      });
+
+      document.addEventListener("click", event => {
+        if (!autocompleteList.contains(event.target) && event.target !== input) {
+          hideAutocomplete();
+        }
+      });
+    });
+
+    attachmentButton.addEventListener("click", () => attachmentInput.click());
+    attachmentInput.addEventListener("change", () => {
+      const file = attachmentInput.files[0];
+      if (!file) return;
+      if (!getFileMimeType(file)) {
+        clearAttachment();
+        attachmentName.textContent = "Choose a PDF, JPEG, PNG, or WebP file.";
+        attachmentPreview.hidden = false;
+        return;
+      }
+      if (file.size > maxFileBytes) {
+        clearAttachment();
+        attachmentName.textContent = "Files must be 8 MB or smaller.";
+        attachmentPreview.hidden = false;
+        return;
+      }
+      selectedFile = file;
+      attachmentName.textContent = file.name;
+      attachmentPreview.hidden = false;
+      updateSendButton();
+    });
+    attachmentRemove.addEventListener("click", clearAttachment);
+    historyButton.addEventListener("click", openHistoryPanel);
+    historyCloseButton.addEventListener("click", () => closeHistoryPanel(true));
+    historyOverlay.addEventListener("click", event => {
+      if (event.target === historyOverlay) closeHistoryPanel(true);
+    });
+    document.addEventListener("keydown", event => {
+      if (!historyOverlay.hidden && event.key === "Escape") {
+        closeHistoryPanel(true);
+      }
+    });
+    newChatButton.addEventListener("click", startNewChat);
+  </script>
+</body>
+</html>

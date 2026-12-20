@@ -1,3 +1,65 @@
+<<<<<<< HEAD
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+.Python
+*.so
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Local secrets and API keys (never commit)
+.env
+.env.*
+!.env.example
+Gemini_API.env
+*.pem
+*.key
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+tempCodeRunnerFile.py
+
+# Generated corpus and reports (rebuild with clean_chunks.py)
+clean_report.json
+data/processed/
+
+# Local databases and caches
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Packaging / build artifacts
+dist/
+build/
+*.egg-info/
+*.zip
+
+# Logs and temporary files
+*.log
+tmp/
+temp/
+*.tmp
+=======
 __pycache__/
 *.py[cod]
 tempCodeRunnerFile.py
@@ -5,3 +67,4 @@ tempCodeRunnerFile.py
 venv/
 .env
 .streamlit/secrets.toml
+>>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
