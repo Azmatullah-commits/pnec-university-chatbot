@@ -87,6 +87,31 @@ class ChatbotRetrievalTests(unittest.TestCase):
             )
         )
 
+    def test_net_2027_tentative_series_schedules_are_retrievable(self):
+        schedules = (
+            (
+                "When are NET 2027 Series 2 tests in Karachi?",
+                "Series 2",
+                "13 - 16 Mar 2027",
+            ),
+            (
+                "When is the NET 2027 Series 4 test in Quetta?",
+                "Series 4",
+                "Jul 2027",
+            ),
+        )
+        for question, series, date in schedules:
+            with self.subTest(question=question):
+                results = self.retrieve(question)
+
+                self.assertTrue(
+                    any(
+                        series.casefold() in result["question"].casefold()
+                        and date in result["answer"]
+                        for result in results
+                    )
+                )
+
     def test_last_merit_list_paraphrase_finds_2025_pnec_cs_positions(self):
         questions = (
             "What were the closing merit positions across Merit Lists 1 to 12 "
