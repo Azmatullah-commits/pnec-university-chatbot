@@ -110,6 +110,31 @@ class ChatbotRetrievalTests(unittest.TestCase):
             )
         )
 
+    def test_hostel_total_question_uses_supplied_count_locally(self):
+        question = "total number of students living in nust pnec boys hostel?"
+
+        with patch("chatbot.generate_ai_response") as generate_response:
+            result = chatbot.find_answer(
+                question,
+                include_metadata=True,
+                use_gemini=True,
+            )
+
+        self.assertEqual(result["metadata"]["mode"], "Local FAQ")
+        self.assertIn("96 residents", result["reply"])
+        self.assertIn("94 NUST students", result["reply"])
+        self.assertIn("not live occupancy", result["reply"])
+        self.assertEqual(
+            result["sources"][0]["question"],
+            "How many students are listed in the NUST PNEC Boys Hostel?",
+        )
+        generate_response.assert_not_called()
+        self.assertFalse(
+            chatbot._is_hostel_count_query(
+                "How many students live in hostel room 03?"
+            )
+        )
+
     def test_dataset_gcr_abbreviation_finds_campus_map_entry(self):
         results = self.retrieve("GCR")
 

@@ -139,6 +139,17 @@ _HOSTEL_QUERY_ROOM_RANGE = re.compile(
     r"\bRooms?\s+(\d+)\s+to\s+(\d+)\b",
     re.IGNORECASE,
 )
+_HOSTEL_COUNT_QUESTION = (
+    "How many students are listed in the NUST PNEC Boys Hostel?"
+)
+_HOSTEL_COUNT_ROW = next(
+    (
+        row
+        for _, row in data.iterrows()
+        if str(row["question"]).casefold() == _HOSTEL_COUNT_QUESTION.casefold()
+    ),
+    None,
+)
 _HOSTEL_ROSTER_ROWS = []
 for _, _row in data.iterrows():
     _question = str(_row["question"])
@@ -153,6 +164,43 @@ for _, _row in data.iterrows():
             (int(_room_range.group(1)), _row)
         )
 _HOSTEL_ROSTER_ROWS.sort(key=lambda item: item[0])
+
+
+def _is_hostel_count_query(question):
+    cleaned_question = clean_text(question)
+    terms = set(cleaned_question.split())
+    asks_for_count = bool(
+        terms
+        & {
+            "count", "many", "number", "occupancy", "occupant",
+            "occupants", "resident", "residents", "total",
+        }
+    )
+    asks_about_people = bool(
+        terms & {"student", "students", "people", "resident", "residents"}
+    )
+    return (
+        "hostel" in terms
+        and asks_for_count
+        and asks_about_people
+        and not re.search(r"\brooms?\s+\d+\b", cleaned_question)
+    )
+
+
+def _hostel_count_context():
+    if _HOSTEL_COUNT_ROW is None:
+        return []
+    item = {
+        "category": _HOSTEL_COUNT_ROW["category"],
+        "question": _HOSTEL_COUNT_ROW["question"],
+        "answer": _HOSTEL_COUNT_ROW["answer"],
+        "score": 1.0,
+    }
+    if _HOSTEL_COUNT_ROW.get("url", ""):
+        item["source_url"] = _HOSTEL_COUNT_ROW["url"]
+    if _HOSTEL_COUNT_ROW.get("source", ""):
+        item["source"] = _HOSTEL_COUNT_ROW["source"]
+    return [item]
 
 
 def _is_hostel_roster_query(question):
@@ -675,6 +723,18 @@ def retrieve_with_metadata(user_question, categories=None, top_k=5):
             return _copy_retrieval_metadata(cached, cache_hit=True)
         _retrieval_cache_misses += 1
 
+    if _is_hostel_count_query(query) and _HOSTEL_COUNT_ROW is not None:
+        result = {
+            "context": _hostel_count_context(),
+            "normalized_query": normalized_query,
+            "score": 1.0,
+            "lexical_overlap": 1.0,
+            "confident": True,
+            "cache_hit": False,
+        }
+        _store_retrieval_cache(cache_key, result)
+        return _copy_retrieval_metadata(result)
+
     if _is_hostel_roster_query(query) and _HOSTEL_ROSTER_ROWS:
         roster_context = _hostel_roster_context(query)
         result = {
@@ -1126,6 +1186,14 @@ def find_answer(
         top_k=max(1, int(top_k)),
     )
     retrieved_context = retrieval["context"]
+
+    if _is_hostel_count_query(retrieval_question) and retrieved_context:
+        return finish(
+            retrieved_context[0]["answer"],
+            retrieval,
+            categories,
+            mode_override="Local FAQ",
+        )
 
     if _is_hostel_roster_query(retrieval_question) and retrieved_context:
         return finish(
