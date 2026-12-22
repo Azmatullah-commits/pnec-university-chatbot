@@ -57,6 +57,84 @@ class ChatbotRetrievalTests(unittest.TestCase):
             )
         )
 
+    def test_hostel_roster_question_returns_all_room_sections_locally(self):
+        question = "List all the students living in nust pnec boys hostel?"
+
+        with patch("chatbot.generate_ai_response") as generate_response:
+            result = chatbot.find_answer(
+                question,
+                include_metadata=True,
+                use_gemini=True,
+            )
+
+        roster_questions = [
+            source["question"]
+            for source in result["sources"]
+            if "students are listed in rooms" in source["question"].casefold()
+        ]
+        self.assertEqual(len(roster_questions), 4)
+        for room_range in (
+            "01 to 20",
+            "21 to 40",
+            "41 to 60",
+            "61 to 80",
+        ):
+            self.assertTrue(
+                any(room_range in question for question in roster_questions)
+            )
+
+        room_lines = [
+            line
+            for line in result["reply"].splitlines()
+            if line.startswith("Room ")
+        ]
+        self.assertEqual(len(room_lines), 80)
+        self.assertFalse(any("; " in line for line in room_lines))
+        self.assertEqual(result["metadata"]["mode"], "Local FAQ")
+        generate_response.assert_not_called()
+
+        scoped_results = self.retrieve(
+            "Which students are listed in Rooms 01 to 20 of the "
+            "NUST PNEC Boys Hostel?"
+        )
+        scoped_rosters = [
+            item["question"]
+            for item in scoped_results
+            if "students are listed in rooms" in item["question"].casefold()
+        ]
+        self.assertEqual(len(scoped_rosters), 1)
+        self.assertIn("01 to 20", scoped_rosters[0])
+        self.assertFalse(
+            chatbot._is_hostel_roster_query(
+                "Which students are eligible for hostel accommodation?"
+            )
+        )
+
+    def test_hostel_total_question_uses_supplied_count_locally(self):
+        question = "total number of students living in nust pnec boys hostel?"
+
+        with patch("chatbot.generate_ai_response") as generate_response:
+            result = chatbot.find_answer(
+                question,
+                include_metadata=True,
+                use_gemini=True,
+            )
+
+        self.assertEqual(result["metadata"]["mode"], "Local FAQ")
+        self.assertIn("96 residents", result["reply"])
+        self.assertIn("94 NUST students", result["reply"])
+        self.assertIn("not live occupancy", result["reply"])
+        self.assertEqual(
+            result["sources"][0]["question"],
+            "How many students are listed in the NUST PNEC Boys Hostel?",
+        )
+        generate_response.assert_not_called()
+        self.assertFalse(
+            chatbot._is_hostel_count_query(
+                "How many students live in hostel room 03?"
+            )
+        )
+
     def test_dataset_gcr_abbreviation_finds_campus_map_entry(self):
         results = self.retrieve("GCR")
 
@@ -86,6 +164,31 @@ class ChatbotRetrievalTests(unittest.TestCase):
                 for result in scholarship_results
             )
         )
+
+    def test_net_2027_tentative_series_schedules_are_retrievable(self):
+        schedules = (
+            (
+                "When are NET 2027 Series 2 tests in Karachi?",
+                "Series 2",
+                "13 - 16 Mar 2027",
+            ),
+            (
+                "When is the NET 2027 Series 4 test in Quetta?",
+                "Series 4",
+                "Jul 2027",
+            ),
+        )
+        for question, series, date in schedules:
+            with self.subTest(question=question):
+                results = self.retrieve(question)
+
+                self.assertTrue(
+                    any(
+                        series.casefold() in result["question"].casefold()
+                        and date in result["answer"]
+                        for result in results
+                    )
+                )
 
     def test_last_merit_list_paraphrase_finds_2025_pnec_cs_positions(self):
         questions = (

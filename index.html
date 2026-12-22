@@ -273,9 +273,9 @@
 
     .brand-logo {
       display: block;
-      width: 68px;
-      height: 50px;
-      filter: brightness(1.5) saturate(1.05);
+      width: 92px;
+      height: 58px;
+      filter: brightness(1.75) saturate(1.12) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
       object-fit: contain;
     }
 
@@ -330,6 +330,133 @@
       height: 114px;
       margin: 0 0 12px;
       object-fit: contain;
+    }
+
+    .welcome-bot {
+      --look-x: 0px;
+      --look-y: 0px;
+      position: relative;
+      display: grid;
+      width: 148px;
+      height: 136px;
+      flex: 0 0 auto;
+      place-items: center;
+      margin: -8px 0 -12px;
+      transform: scale(0.8);
+      align-self: center;
+    }
+
+    .bot-antenna {
+      position: absolute;
+      top: 0;
+      left: calc(50% - 2px);
+      width: 4px;
+      height: 20px;
+      border-radius: 4px;
+      background: var(--secondary);
+    }
+
+    .bot-antenna::before {
+      position: absolute;
+      top: -5px;
+      left: -3px;
+      width: 10px;
+      height: 10px;
+      border: 2px solid var(--bg);
+      border-radius: 50%;
+      background: #59C7E8;
+      box-shadow: 0 0 0 2px var(--secondary);
+      content: "";
+    }
+
+    .bot-body {
+      position: absolute;
+      bottom: 0;
+      width: 82px;
+      height: 38px;
+      border: 3px solid #2B83B6;
+      border-radius: 17px 17px 13px 13px;
+      background: linear-gradient(145deg, #E9F7FF, #B8E3F7);
+      box-shadow: 0 7px 15px rgb(3 80 139 / 12%);
+    }
+
+    .bot-body::before {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      width: 20px;
+      height: 6px;
+      border-radius: 6px;
+      background: #4BA6DA;
+      content: "";
+      transform: translateX(-50%);
+    }
+
+    .bot-head {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      width: 112px;
+      height: 84px;
+      place-items: center;
+      border: 3px solid #2B83B6;
+      border-radius: 27px;
+      background: linear-gradient(150deg, #FFFFFF 8%, #DDF3FF 100%);
+      box-shadow: 0 8px 18px rgb(3 80 139 / 16%), inset 0 2px 3px #FFFFFF;
+      transform: translate3d(calc(var(--look-x) * 0.16), calc(var(--look-y) * 0.12), 0);
+      transition: transform 160ms ease-out;
+    }
+
+    .bot-ear {
+      position: absolute;
+      top: 30px;
+      z-index: 0;
+      width: 13px;
+      height: 27px;
+      border: 3px solid #2B83B6;
+      border-radius: 7px;
+      background: #81C8EA;
+    }
+
+    .bot-ear-left {
+      left: 9px;
+    }
+
+    .bot-ear-right {
+      right: 9px;
+    }
+
+    .bot-face {
+      display: flex;
+      width: 78px;
+      height: 49px;
+      align-items: center;
+      justify-content: center;
+      gap: 17px;
+      border: 2px solid #A8D9F0;
+      border-radius: 17px;
+      background: #F7FCFF;
+      box-shadow: inset 0 2px 5px rgb(3 80 139 / 7%);
+    }
+
+    .bot-eye {
+      display: grid;
+      width: 13px;
+      height: 17px;
+      overflow: hidden;
+      place-items: center;
+      border-radius: 50%;
+      background: #1B3A7C;
+    }
+
+    .bot-pupil {
+      width: 7px;
+      height: 9px;
+      border-radius: 50%;
+      background: #4BA6DA;
+      box-shadow: 1px -2px 0 1px #FFFFFF;
+      transform: translate(var(--look-x), var(--look-y));
+      transition: transform 100ms ease-out;
     }
 
     .institution-logo-frame {
@@ -770,8 +897,8 @@
       }
 
       .brand-logo {
-        width: 60px;
-        height: 48px;
+        width: 78px;
+        height: 50px;
       }
 
       .welcome {
@@ -782,6 +909,11 @@
       .welcome-logo {
         width: min(126px, 38vw);
         height: 96px;
+      }
+
+      .welcome-bot {
+        transform: scale(0.82);
+        margin: -12px 0 -14px;
       }
 
       .suggestions {
@@ -834,6 +966,11 @@
         width: min(100px, 30vw);
         height: 68px;
         margin-bottom: 4px;
+      }
+
+      .welcome-bot {
+        transform: scale(0.68);
+        margin: -22px 0 -24px;
       }
 
       h1 {
@@ -913,6 +1050,18 @@
 
     <main>
       <section class="welcome" id="welcome" aria-labelledby="welcome-title">
+        <div class="welcome-bot" id="welcome-bot" role="img" aria-label="A friendly robot assistant following your pointer">
+          <span class="bot-antenna" aria-hidden="true"></span>
+          <span class="bot-ear bot-ear-left" aria-hidden="true"></span>
+          <span class="bot-ear bot-ear-right" aria-hidden="true"></span>
+          <span class="bot-body" aria-hidden="true"></span>
+          <span class="bot-head" aria-hidden="true">
+            <span class="bot-face">
+              <span class="bot-eye"><span class="bot-pupil"></span></span>
+              <span class="bot-eye"><span class="bot-pupil"></span></span>
+            </span>
+          </span>
+        </div>
         <img class="welcome-logo" src="assets/asknust-logo.webp" alt="AskNUST project logo">
         <h1 id="welcome-title">Ask me anything about NUST PNEC</h1>
         <div class="suggestions" aria-label="Suggested questions">
@@ -977,6 +1126,7 @@
     const attachmentRemove = document.querySelector("#attachment-remove");
     const autocompleteList = document.querySelector("#autocomplete-list");
     const welcome = document.querySelector("#welcome");
+    const welcomeBot = document.querySelector("#welcome-bot");
     const conversation = document.querySelector("#conversation");
     const conversationHistory = [];
     const conversationMessages = [];
@@ -998,6 +1148,27 @@
       "image/png",
       "image/webp"
     ]);
+    let botTrackingFrame = null;
+
+    window.addEventListener("pointermove", event => {
+      if (event.pointerType === "touch" || botTrackingFrame !== null) return;
+      botTrackingFrame = requestAnimationFrame(() => {
+        const bounds = welcomeBot.getBoundingClientRect();
+        const horizontal = (event.clientX - (bounds.left + bounds.width / 2)) / (window.innerWidth * 0.12);
+        const vertical = (event.clientY - (bounds.top + bounds.height / 2)) / (window.innerHeight * 0.12);
+        const lookX = Math.max(-1, Math.min(1, horizontal)) * 3;
+        const lookY = Math.max(-1, Math.min(1, vertical)) * 3;
+        welcomeBot.style.setProperty("--look-x", `${lookX}px`);
+        welcomeBot.style.setProperty("--look-y", `${lookY}px`);
+        botTrackingFrame = null;
+      });
+    }, { passive: true });
+
+    document.addEventListener("pointerleave", event => {
+      if (event.target !== document.documentElement) return;
+      welcomeBot.style.setProperty("--look-x", "0px");
+      welcomeBot.style.setProperty("--look-y", "0px");
+    });
 
     function getFileMimeType(file) {
       if (supportedFileTypes.has(file.type)) return file.type;

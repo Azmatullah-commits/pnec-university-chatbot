@@ -25,6 +25,33 @@ class FakeRequest:
 
 
 class AppHandlerTests(unittest.TestCase):
+    def test_hostel_roster_chat_returns_every_section_without_gemini(self):
+        body = json.dumps({
+            "message": "List all the students living in nust pnec boys hostel?",
+            "history": [],
+        }).encode("utf-8")
+        request = FakeRequest(body)
+
+        with patch("chatbot.generate_ai_response") as generate_response:
+            app.AskNUSTHandler.do_POST(request)
+
+        status, payload = request.responses[0]
+        self.assertEqual(status, 200)
+        roster_sources = [
+            source["question"]
+            for source in payload["sources"]
+            if "students are listed in rooms" in source["question"].casefold()
+        ]
+        self.assertEqual(len(roster_sources), 4)
+        room_lines = [
+            line
+            for line in payload["reply"].splitlines()
+            if line.startswith("Room ")
+        ]
+        self.assertEqual(len(room_lines), 80)
+        self.assertEqual(payload["metadata"]["mode"], "Local FAQ")
+        generate_response.assert_not_called()
+
     def test_empty_request_body_returns_bad_request(self):
         request = FakeRequest()
 

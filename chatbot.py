@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 import heapq
 import math
 import re
@@ -12,7 +11,7 @@ from sklearn.feature_extraction.text import (
     CountVectorizer,
     TfidfVectorizer,
 )
-from sklearn.metrics.pairwise import cosine_similarity
+from sklearn.metrics.pairwise import linear_kernel
 
 from clean_chunks import load_knowledge_records
 from text_normalization import (
@@ -44,40 +43,6 @@ vocab = build_vocabulary(
     for value in data[column]
 )
 
-=======
-import pandas as pd
-import re
-
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
-
-from train_model import predict_category
-from ai_response import generate_ai_response
-
-
-# Load PNEC dataset
-data = pd.read_csv("data/pnec_dataset.csv").fillna("")
-
-# Check required columns
-required_columns = ["question", "answer", "category"]
-
-for column in required_columns:
-    if column not in data.columns:
-        raise ValueError(
-            f"Missing required column: {column}"
-        )
-
-# Remove empty questions
-data["question"] = data["question"].astype(str)
-data["answer"] = data["answer"].astype(str)
-data["category"] = data["category"].astype(str)
-
-data = data[
-    (data["question"].str.strip() != "") &
-    (data["answer"].str.strip() != "")
-].reset_index(drop=True)
-
->>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
 
 # Clean text
 def clean_text(text):
@@ -87,7 +52,6 @@ def clean_text(text):
     return text.strip()
 
 
-<<<<<<< HEAD
 # Prepare retrieval indexes.
 questions = data["question"].astype(str).tolist()
 normalized_questions = [normalize_index_text(question) for question in questions]
@@ -111,6 +75,7 @@ RETRIEVAL_STOP_WORDS = sorted(
     - {"no", "not", "when", "where"}
 )
 question_vectorizer = TfidfVectorizer(
+    norm="l2",
     ngram_range=(1, 2),
     stop_words=RETRIEVAL_STOP_WORDS,
     token_pattern=TOKEN_PATTERN,
@@ -119,6 +84,7 @@ question_vectorizer = TfidfVectorizer(
 question_vectors = question_vectorizer.fit_transform(normalized_questions)
 
 content_vectorizer = TfidfVectorizer(
+    norm="l2",
     ngram_range=(1, 2),
     stop_words=RETRIEVAL_STOP_WORDS,
     token_pattern=TOKEN_PATTERN,
@@ -127,6 +93,7 @@ content_vectorizer = TfidfVectorizer(
 content_vectors = content_vectorizer.fit_transform(normalized_search_documents)
 
 character_vectorizer = TfidfVectorizer(
+    norm="l2",
     analyzer="char_wb",
     ngram_range=(3, 5),
     sublinear_tf=True,
@@ -138,7 +105,8 @@ bm25_vectorizer = CountVectorizer(
     stop_words=RETRIEVAL_STOP_WORDS,
     token_pattern=TOKEN_PATTERN,
 )
-bm25_vectors = bm25_vectorizer.fit_transform(search_documents)
+# BM25 reads term columns on every query. Store them contiguously.
+bm25_vectors = bm25_vectorizer.fit_transform(search_documents).tocsc()
 bm25_document_lengths = np.asarray(bm25_vectors.sum(axis=1)).ravel()
 bm25_average_document_length = max(float(bm25_document_lengths.mean()), 1.0)
 bm25_document_frequencies = np.asarray(bm25_vectors.getnnz(axis=0)).ravel()
@@ -148,6 +116,212 @@ inverted_index = defaultdict(set)
 for document_index, document in enumerate(normalized_search_documents):
     for term in set(document.split()) - _retrieval_stop_words:
         inverted_index[term].add(document_index)
+
+
+# A general degree query should not be dominated by historical cutoffs.
+_MERIT_HINTS = frozenset({
+    "merit", "cutoff", "list", "rank", "selection", "position", "aggregate",
+    "closing", "select", "score", "mark",
+})
+_MERIT_ROWS = data["category"].str.casefold().eq("merit positions").to_numpy()
+_MERIT_BY_YEAR = defaultdict(set)
+_YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
+for _idx in np.flatnonzero(_MERIT_ROWS):
+    _year = _YEAR.search(str(data.at[_idx, "date"]))
+    if _year:
+        _MERIT_BY_YEAR[_year.group()].add(int(_idx))
+
+_HOSTEL_ROOM_RANGE = re.compile(
+    r"\bRooms?\s+(\d+)\s+to\s+(\d+)\s+\(([^)]+)\)",
+    re.IGNORECASE,
+)
+_HOSTEL_QUERY_ROOM_RANGE = re.compile(
+    r"\bRooms?\s+(\d+)\s+to\s+(\d+)\b",
+    re.IGNORECASE,
+)
+_HOSTEL_COUNT_QUESTION = (
+    "How many students are listed in the NUST PNEC Boys Hostel?"
+)
+_HOSTEL_COUNT_ROW = next(
+    (
+        row
+        for _, row in data.iterrows()
+        if str(row["question"]).casefold() == _HOSTEL_COUNT_QUESTION.casefold()
+    ),
+    None,
+)
+_HOSTEL_ROSTER_ROWS = []
+for _, _row in data.iterrows():
+    _question = str(_row["question"])
+    _room_range = _HOSTEL_ROOM_RANGE.search(_question)
+    if (
+        _room_range
+        and "pnec" in _question.casefold()
+        and "boys hostel" in _question.casefold()
+        and "students are listed" in _question.casefold()
+    ):
+        _HOSTEL_ROSTER_ROWS.append(
+            (int(_room_range.group(1)), _row)
+        )
+_HOSTEL_ROSTER_ROWS.sort(key=lambda item: item[0])
+
+
+def _is_hostel_count_query(question):
+    cleaned_question = clean_text(question)
+    terms = set(cleaned_question.split())
+    asks_for_count = bool(
+        terms
+        & {
+            "count", "many", "number", "occupancy", "occupant",
+            "occupants", "resident", "residents", "total",
+        }
+    )
+    asks_about_people = bool(
+        terms & {"student", "students", "people", "resident", "residents"}
+    )
+    return (
+        "hostel" in terms
+        and asks_for_count
+        and asks_about_people
+        and not re.search(r"\brooms?\s+\d+\b", cleaned_question)
+    )
+
+
+def _hostel_count_context():
+    if _HOSTEL_COUNT_ROW is None:
+        return []
+    item = {
+        "category": _HOSTEL_COUNT_ROW["category"],
+        "question": _HOSTEL_COUNT_ROW["question"],
+        "answer": _HOSTEL_COUNT_ROW["answer"],
+        "score": 1.0,
+    }
+    if _HOSTEL_COUNT_ROW.get("url", ""):
+        item["source_url"] = _HOSTEL_COUNT_ROW["url"]
+    if _HOSTEL_COUNT_ROW.get("source", ""):
+        item["source"] = _HOSTEL_COUNT_ROW["source"]
+    return [item]
+
+
+def _is_hostel_roster_query(question):
+    cleaned_question = clean_text(question)
+    has_room_range = _HOSTEL_QUERY_ROOM_RANGE.search(cleaned_question)
+    if re.search(r"\brooms?\s+\d+\b", cleaned_question) and not has_room_range:
+        return False
+    terms = set(cleaned_question.split())
+    list_terms = {
+        "list", "listed", "name", "names", "occupant", "occupants",
+        "resident", "residents", "roster",
+    }
+    residence_terms = {"live", "living", "reside", "residing", "stay", "staying"}
+    asks_who_lives_there = (
+        bool(terms & {"who", "which"})
+        and bool(terms & residence_terms)
+    )
+    asks_for_roster = bool(terms & list_terms) or asks_who_lives_there
+    asks_about_eligibility = bool(
+        terms & {"eligible", "eligibility", "qualify", "qualification", "criteria"}
+    )
+    return (
+        "hostel" in terms
+        and bool(terms & {"student", "students"})
+        and asks_for_roster
+        and not asks_about_eligibility
+    )
+
+
+def _hostel_roster_context(question):
+    context = []
+    requested_range = _HOSTEL_QUERY_ROOM_RANGE.search(question)
+    for _, row in _HOSTEL_ROSTER_ROWS:
+        room_range = _HOSTEL_ROOM_RANGE.search(str(row["question"]))
+        if requested_range and (
+            not room_range
+            or int(room_range.group(1)) != int(requested_range.group(1))
+            or int(room_range.group(2)) != int(requested_range.group(2))
+        ):
+            continue
+        item = {
+            "category": row["category"],
+            "question": row["question"],
+            "answer": row["answer"],
+            "score": 1.0,
+        }
+        if row.get("url", ""):
+            item["source_url"] = row["url"]
+        if row.get("source", ""):
+            item["source"] = row["source"]
+        context.append(item)
+    return context
+
+
+def _format_hostel_roster_answer(context):
+    parts = [
+        "The posted NUST PNEC Boys Hostel board lists students by room.",
+        "",
+    ]
+    source_urls = []
+    has_faint_digits = False
+
+    for item in context:
+        question = str(item.get("question", ""))
+        room_range = _HOSTEL_ROOM_RANGE.search(question)
+        answer = str(item.get("answer", "")).strip()
+        first_room = re.search(r"\bRoom\s+\d{1,2}\s*:", answer, re.IGNORECASE)
+        if not room_range or not first_room:
+            continue
+
+        parts.append(
+            f"Rooms {room_range.group(1)} to {room_range.group(2)} "
+            f"({room_range.group(3)})"
+        )
+        entries = re.split(
+            r";\s*(?=Room\s+\d{1,2}\s*:)",
+            answer[first_room.start():],
+            flags=re.IGNORECASE,
+        )
+        parts.extend(
+            entry.strip().replace(";", ",")
+            for entry in entries
+            if entry.strip()
+        )
+
+        source_url = item.get("source_url", "")
+        if source_url and source_url not in source_urls:
+            source_urls.append(source_url)
+        source_text = f"{item.get('source', '')} {answer}".casefold()
+        has_faint_digits = has_faint_digits or "faint" in source_text
+
+    note_parts = []
+    if has_faint_digits:
+        note_parts.append("Some roll-number digits are faint in the source board.")
+    if source_urls:
+        note_parts.append("Source: " + ", ".join(source_urls))
+    if note_parts:
+        parts.extend(["", "Note: " + " ".join(note_parts)])
+
+    return "\n".join(parts).strip()
+
+
+def _requested_merit_years(query):
+    """Constrain dated cutoff/list lookups, leaving formula questions alone."""
+    years = frozenset(_YEAR.findall(query))
+    if not years:
+        return frozenset()
+    text = clean_text(query)
+    if re.search(
+        r"\b(?:cut\s*off|closing (?:merit|rank|position)|last merit|"
+        r"merit (?:positions?|lists?|rank|cutoff)|selection lists?)\b",
+        text,
+    ):
+        return years
+    # A short prompt like "PNEC BSCS merit 2026" usually asks about a list.
+    if re.search(r"\bmerit\b", text) and not re.search(
+        r"\b(?:weight\w*|calculat\w*|formula|eligibility|scholarships?|"
+        r"financial aid|criteria|policy|policies|based)\b", text,
+    ):
+        return years
+    return frozenset()
 
 
 class _TrieNode:
@@ -191,30 +365,12 @@ _retrieval_cache = OrderedDict()
 _retrieval_cache_hits = 0
 _retrieval_cache_misses = 0
 _retrieval_cache_lock = RLock()
-=======
-# Prepare dataset questions
-questions = data["question"].astype(str).tolist()
-cleaned_questions = [clean_text(q) for q in questions]
-
-
-# TF-IDF
-vectorizer = TfidfVectorizer(
-    ngram_range=(1, 2),
-    stop_words="english"
-)
-
-question_vectors = vectorizer.fit_transform(cleaned_questions)
->>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
 
 
 # Identify question category
 def get_category(question):
 
-<<<<<<< HEAD
     q = normalize_query(question, vocab)
-=======
-    q = clean_text(question)
->>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
 
     # Library
     if any(word in q for word in [
@@ -223,7 +379,6 @@ def get_category(question):
     ]):
         return ["Library"]
 
-<<<<<<< HEAD
     # Campus map and facilities
     if (
         any(phrase in q for phrase in [
@@ -236,8 +391,6 @@ def get_category(question):
     ):
         return ["Student Life"]
 
-=======
->>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
     # Student life and food
     if any(word in q for word in [
         "sport", "sports", "gym", "gymnasium",
@@ -263,12 +416,9 @@ def get_category(question):
     ]):
         return ["Transport"]
 
-<<<<<<< HEAD
     if "merit" in q.split() or "selection list" in q or "closing merit" in q:
         return ["Admissions"]
 
-=======
->>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
     # Computer Science
     if any(word in q for word in [
         "computer science", "cs department", "bscs",
@@ -324,7 +474,6 @@ def get_category(question):
         return ["General"]
 
 
-<<<<<<< HEAD
 _CONTEXT_REFERENCE_WORDS = frozenset({
     "it", "its", "they", "their", "that", "this", "them", "these", "those",
 })
@@ -563,7 +712,9 @@ def retrieve_with_metadata(user_question, categories=None, top_k=5):
     category_key = tuple(
         sorted(str(category).casefold() for category in (categories or []))
     )
-    cache_key = (max(1, top_k), normalized_query, category_key)
+    requested_years = _requested_merit_years(query)
+    # Character n-grams depend on the typed spelling, even for equivalent stems.
+    cache_key = (max(1, top_k), normalized_query, category_key, clean_text(query))
     with _retrieval_cache_lock:
         cached = _retrieval_cache.get(cache_key)
         if cached is not None:
@@ -572,10 +723,42 @@ def retrieve_with_metadata(user_question, categories=None, top_k=5):
             return _copy_retrieval_metadata(cached, cache_hit=True)
         _retrieval_cache_misses += 1
 
+    if _is_hostel_count_query(query) and _HOSTEL_COUNT_ROW is not None:
+        result = {
+            "context": _hostel_count_context(),
+            "normalized_query": normalized_query,
+            "score": 1.0,
+            "lexical_overlap": 1.0,
+            "confident": True,
+            "cache_hit": False,
+        }
+        _store_retrieval_cache(cache_key, result)
+        return _copy_retrieval_metadata(result)
+
+    if _is_hostel_roster_query(query) and _HOSTEL_ROSTER_ROWS:
+        roster_context = _hostel_roster_context(query)
+        result = {
+            "context": roster_context,
+            "normalized_query": normalized_query,
+            "score": 1.0 if roster_context else 0.0,
+            "lexical_overlap": 1.0 if roster_context else 0.0,
+            "confident": bool(roster_context),
+            "cache_hit": False,
+        }
+        _store_retrieval_cache(cache_key, result)
+        return _copy_retrieval_metadata(result)
+
     query_terms = set(normalized_query.split()) - _retrieval_stop_words
     candidate_indices = set()
     for term in query_terms:
         candidate_indices.update(inverted_index.get(term, ()))
+    if requested_years:
+        # Ask for one year at a time. Never substitute a different year's list.
+        if len(requested_years) != 1:
+            candidate_indices.clear()
+        else:
+            year = next(iter(requested_years))
+            candidate_indices.intersection_update(_MERIT_BY_YEAR.get(year, ()))
     if not candidate_indices:
         result = {
             "context": [],
@@ -588,15 +771,16 @@ def retrieve_with_metadata(user_question, categories=None, top_k=5):
         _store_retrieval_cache(cache_key, result)
         return _copy_retrieval_metadata(result)
 
-    question_score = cosine_similarity(
+    # Dot products equal cosine similarity for the L2-normalized TF-IDF rows.
+    question_score = linear_kernel(
         question_vectorizer.transform([normalized_query]),
         question_vectors,
     )[0]
-    content_score = cosine_similarity(
+    content_score = linear_kernel(
         content_vectorizer.transform([normalized_query]),
         content_vectors,
     )[0]
-    character_score = cosine_similarity(
+    character_score = linear_kernel(
         character_vectorizer.transform([clean_text(query)]),
         character_vectors,
     )[0]
@@ -664,14 +848,16 @@ def retrieve_with_metadata(user_question, categories=None, top_k=5):
         scores += np.where(category_matches & (scores > 0), 0.05, 0)
 
     if {"merit", "selection", "closing", "cutoff"} & query_terms:
-        merit_rows = (data["category"].str.casefold() == "merit positions").to_numpy()
-        scores += np.where(merit_rows & (scores > 0), 0.25, 0)
+        scores += np.where(_MERIT_ROWS & (scores > 0), 0.25, 0)
 
     query_years = [term for term in query_terms if term.isdigit() and len(term) == 4]
     if query_years:
         year_pattern = r"\b(?:" + "|".join(re.escape(y) for y in query_years) + r")\b"
         year_matches = data["question"].str.contains(year_pattern, regex=True).to_numpy()
         scores += np.where(year_matches & (scores > 0), 0.15, 0)
+
+    if not requested_years and query_terms.isdisjoint(_MERIT_HINTS):
+        scores[_MERIT_ROWS] *= 0.30
 
     best_index = max(candidate_indices, key=lambda index: scores[index])
     best_score = float(scores[best_index])
@@ -790,7 +976,7 @@ def _format_merit_list_answer(user_question, faq):
     )
     first_and_last_requested = (
         "first" in query_terms
-        and bool(query_terms.intersection({"last", "final"}))
+        and bool({"last", "final"}.intersection(clean_text(user_question).split()))
     )
     first_requested = "first" in query_terms
 
@@ -856,7 +1042,7 @@ def find_answer(
     use_gemini=True,
     use_llm_normalization=False,
 ):
-    def finish(reply, retrieval=None, categories=None):
+    def finish(reply, retrieval=None, categories=None, mode_override=None):
         if not include_metadata:
             return reply
         retrieval = retrieval or {
@@ -878,7 +1064,7 @@ def find_answer(
             for item in retrieval["context"]
         ]
         if retrieval["confident"]:
-            mode = (
+            mode = mode_override or (
                 "Gemini + FAQ"
                 if (use_gemini and gemini_client is not None)
                 else "Offline FAQ"
@@ -900,96 +1086,11 @@ def find_answer(
                 "suggested_categories": categories or [],
             },
         }
-=======
-# Resolve follow-up questions
-def resolve_follow_up(user_question, chat_history):
-
-    q = clean_text(user_question)
-
-    if not chat_history:
-        return user_question
-
-    follow_up_words = [
-        "it", "its", "they", "their", "there",
-        "that", "this", "them", "also", "more",
-        "number", "contact", "phone", "timings",
-        "hours", "location", "exact"
-    ]
-
-    is_follow_up = (
-        any(word in q.split() for word in follow_up_words)
-        or q.startswith(("what about", "and what", "how about"))
-    )
-
-    if not is_follow_up:
-        return user_question
-
-    # Find the latest topic from previous user messages
-    topics = {
-        "library": [
-            "library", "book", "books"
-        ],
-        "cafeteria": [
-            "cafeteria", "cafe", "canteen",
-            "food", "snacks"
-        ],
-        "hostel": [
-            "hostel", "dormitory", "accommodation"
-        ],
-        "computer science": [
-            "computer science", "bscs", "programming"
-        ]
-    }
-
-    topic = None
-
-    for message in reversed(chat_history):
-
-        if message.get("role") != "user":
-            continue
-
-        previous = clean_text(message.get("content", ""))
-
-        for name, keywords in topics.items():
-
-            if any(word in previous for word in keywords):
-                topic = name
-                break
-
-        if topic:
-            break
-
-    if not topic:
-        return user_question
-
-    # Expand follow-up using the remembered topic
-    if topic == "library":
-
-        if any(word in q for word in [
-            "contact", "phone", "number", "call", "email"
-        ]):
-            return "What is the PNEC library phone number?"
-
-        if any(word in q for word in [
-            "location", "where", "reach", "direction"
-        ]):
-            return "Where is the PNEC library located?"
-
-    return "PNEC " + topic + " " + user_question
-
-
-# Main chatbot function
-def find_answer(user_question, chat_history=None):
->>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
 
     cleaned_input = clean_text(user_question)
 
     if not cleaned_input:
-<<<<<<< HEAD
         return finish("Please enter a valid question.")
-=======
-        return "Please enter a valid question."
->>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
 
     # Greeting handling
     if cleaned_input in [
@@ -998,11 +1099,7 @@ def find_answer(user_question, chat_history=None):
         "good morning", "good afternoon",
         "good evening"
     ]:
-<<<<<<< HEAD
         return finish(
-=======
-        return (
->>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
             "Hello! Welcome to PNEC AI. "
             "How can I help you with university life, "
             "academics, admissions or campus facilities?"
@@ -1014,36 +1111,12 @@ def find_answer(user_question, chat_history=None):
         "thnakyou", "thnkyou", "thx",
         "shukriya", "jazakallah"
     ]:
-<<<<<<< HEAD
         return finish(
-=======
-        return (
->>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
             "You're most welcome! 😊 "
             "Feel free to ask me anything about PNEC. "
             "I'm here to help!"
         )
 
-<<<<<<< HEAD
-=======
-    # Unverified shop information
-    if "shop" in cleaned_input:
-        return (
-            "I'm not sure whether PNEC has a student shop. "
-            "I don't have verified information about it yet. "
-            "You can confirm this with the campus reception "
-            "or Student Affairs."
-        )
-
-    # Unknown facility protection
-    if "pool" in cleaned_input:
-        return (
-            "I don't have verified information about "
-            "a swimming pool at PNEC. You can confirm "
-            "available facilities with Student Affairs."
-        )
-
->>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
     # General administration contact
     admin_words = [
         "administration", "admin office",
@@ -1069,28 +1142,20 @@ def find_answer(user_question, chat_history=None):
             )
         }]
 
-<<<<<<< HEAD
         return finish(
             generate_ai_response(
                 user_question, context, chat_history, use_gemini=use_gemini
             )
-=======
-        return generate_ai_response(
-            user_question, context, chat_history
->>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
         )
 
     # Resolve follow-up question
     retrieval_question = resolve_follow_up(
         user_question, chat_history
     )
-<<<<<<< HEAD
     if use_llm_normalization:
         retrieval_question = normalize_query_with_gemini(
             retrieval_question, ACRONYM_MAP
         )
-=======
->>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
 
     # Detect category
     categories = get_category(retrieval_question)
@@ -1109,7 +1174,6 @@ def find_answer(user_question, chat_history=None):
             )
         }]
 
-<<<<<<< HEAD
         return finish(
             generate_ai_response(
                 user_question, context, chat_history, use_gemini=use_gemini
@@ -1123,7 +1187,34 @@ def find_answer(user_question, chat_history=None):
     )
     retrieved_context = retrieval["context"]
 
+    if _is_hostel_count_query(retrieval_question) and retrieved_context:
+        return finish(
+            retrieved_context[0]["answer"],
+            retrieval,
+            categories,
+            mode_override="Local FAQ",
+        )
+
+    if _is_hostel_roster_query(retrieval_question) and retrieved_context:
+        return finish(
+            _format_hostel_roster_answer(retrieved_context),
+            retrieval,
+            categories,
+            mode_override="Local FAQ",
+        )
+
     if not retrieved_context:
+        years = _requested_merit_years(retrieval_question)
+        if years:
+            if len(years) > 1:
+                reply = "Please ask for one merit year at a time."
+            else:
+                year = next(iter(years))
+                reply = (
+                    f"I couldn't verify a matching merit list for {year}. "
+                    "Please check with NUST Admissions."
+                )
+            return finish(reply, retrieval, categories)
         suggested = ", ".join(categories) if categories else "Admissions, Academics, Library, Transport"
         return finish(
             "I couldn't find enough verified information to answer "
@@ -1162,117 +1253,3 @@ def find_answer(user_question, chat_history=None):
         retrieval,
         categories,
     )
-=======
-        return generate_ai_response(
-            user_question, context, chat_history
-        )
-
-    # Retrieve category records
-    candidate_indices = data[
-        data["category"].isin(categories)
-    ].index.tolist()
-
-    # Avoid unrelated hostel records
-    if "hostel" not in cleaned_input:
-        candidate_indices = [
-            i for i in candidate_indices
-            if "hostel" not in cleaned_questions[i]
-        ]
-
-    # Special handling for library location questions
-    location_words = [
-        "where", "find", "located", "location",
-        "reach", "direction", "directions"
-    ]
-
-    if (
-        "library" in cleaned_input
-        and any(word in cleaned_input.split() for word in location_words)
-        and "book" not in cleaned_input
-    ):
-        location_indices = [
-            i for i in candidate_indices
-            if any(word in cleaned_questions[i].split()
-                   for word in location_words)
-            and "book" not in cleaned_questions[i]
-            and not any(word in cleaned_questions[i].split()
-                        for word in ["phone", "contact", "number", "email"])
-        ]
-
-        if location_indices:
-            candidate_indices = location_indices
-
-    if not candidate_indices:
-        return (
-            "I couldn't find verified information for this "
-            "question in my PNEC knowledge base."
-        )
-
-    # Expand food-related queries
-    search_input = clean_text(retrieval_question)
-
-    food_words = [
-        "food", "eat", "meal", "restaurant",
-        "dining", "cafe", "cafeteria",
-        "canteen", "snack", "refreshment"
-    ]
-
-    if any(word in cleaned_input for word in food_words):
-        search_input += (
-            " cafe cafeteria canteen snacks refreshments food"
-        )
-
-    # Calculate similarity
-    user_vector = vectorizer.transform([search_input])
-
-    similarity_scores = cosine_similarity(
-        user_vector,
-        question_vectors[candidate_indices]
-    )[0]
-
-    # Rank the most relevant records
-    ranked_results = sorted(
-        zip(candidate_indices, similarity_scores),
-        key=lambda item: item[1],
-        reverse=True
-    )
-
-    best_score = ranked_results[0][1]
-
-    print("\n--- Chatbot Retrieval ---")
-    print("Predicted Category:", categories)
-    print("Best Similarity:", round(best_score, 3))
-    print("Matched Question:", data.iloc[ranked_results[0][0]]["question"])
-
-    # Reject unrelated questions
-    if best_score < 0.20:
-        return (
-            "I couldn't find enough verified PNEC information "
-            "to answer that question confidently."
-        )
-
-    # Get up to 3 relevant records
-    retrieved_context = []
-
-    for index, score in ranked_results[:3]:
-
-        if score >= max(0.12, best_score * 0.55):
-
-            retrieved_context.append({
-                "question": data.iloc[index]["question"],
-                "answer": data.iloc[index]["answer"]
-            })
-
-    # Generate natural conversational response
-    if not retrieved_context:
-        return (
-            "I couldn't find enough verified information "
-            "to answer your question confidently."
-        )
-
-    return generate_ai_response(
-        user_question,
-        retrieved_context,
-        chat_history
-    )
->>>>>>> 386ca8b4d279ec544875f6daaba40461e361b16b
