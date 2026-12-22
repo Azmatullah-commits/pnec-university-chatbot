@@ -57,6 +57,59 @@ class ChatbotRetrievalTests(unittest.TestCase):
             )
         )
 
+    def test_hostel_roster_question_returns_all_room_sections_locally(self):
+        question = "List all the students living in nust pnec boys hostel?"
+
+        with patch("chatbot.generate_ai_response") as generate_response:
+            result = chatbot.find_answer(
+                question,
+                include_metadata=True,
+                use_gemini=True,
+            )
+
+        roster_questions = [
+            source["question"]
+            for source in result["sources"]
+            if "students are listed in rooms" in source["question"].casefold()
+        ]
+        self.assertEqual(len(roster_questions), 4)
+        for room_range in (
+            "01 to 20",
+            "21 to 40",
+            "41 to 60",
+            "61 to 80",
+        ):
+            self.assertTrue(
+                any(room_range in question for question in roster_questions)
+            )
+
+        room_lines = [
+            line
+            for line in result["reply"].splitlines()
+            if line.startswith("Room ")
+        ]
+        self.assertEqual(len(room_lines), 80)
+        self.assertFalse(any("; " in line for line in room_lines))
+        self.assertEqual(result["metadata"]["mode"], "Local FAQ")
+        generate_response.assert_not_called()
+
+        scoped_results = self.retrieve(
+            "Which students are listed in Rooms 01 to 20 of the "
+            "NUST PNEC Boys Hostel?"
+        )
+        scoped_rosters = [
+            item["question"]
+            for item in scoped_results
+            if "students are listed in rooms" in item["question"].casefold()
+        ]
+        self.assertEqual(len(scoped_rosters), 1)
+        self.assertIn("01 to 20", scoped_rosters[0])
+        self.assertFalse(
+            chatbot._is_hostel_roster_query(
+                "Which students are eligible for hostel accommodation?"
+            )
+        )
+
     def test_dataset_gcr_abbreviation_finds_campus_map_entry(self):
         results = self.retrieve("GCR")
 

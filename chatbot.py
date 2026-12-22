@@ -131,6 +131,129 @@ for _idx in np.flatnonzero(_MERIT_ROWS):
     if _year:
         _MERIT_BY_YEAR[_year.group()].add(int(_idx))
 
+_HOSTEL_ROOM_RANGE = re.compile(
+    r"\bRooms?\s+(\d+)\s+to\s+(\d+)\s+\(([^)]+)\)",
+    re.IGNORECASE,
+)
+_HOSTEL_QUERY_ROOM_RANGE = re.compile(
+    r"\bRooms?\s+(\d+)\s+to\s+(\d+)\b",
+    re.IGNORECASE,
+)
+_HOSTEL_ROSTER_ROWS = []
+for _, _row in data.iterrows():
+    _question = str(_row["question"])
+    _room_range = _HOSTEL_ROOM_RANGE.search(_question)
+    if (
+        _room_range
+        and "pnec" in _question.casefold()
+        and "boys hostel" in _question.casefold()
+        and "students are listed" in _question.casefold()
+    ):
+        _HOSTEL_ROSTER_ROWS.append(
+            (int(_room_range.group(1)), _row)
+        )
+_HOSTEL_ROSTER_ROWS.sort(key=lambda item: item[0])
+
+
+def _is_hostel_roster_query(question):
+    cleaned_question = clean_text(question)
+    has_room_range = _HOSTEL_QUERY_ROOM_RANGE.search(cleaned_question)
+    if re.search(r"\brooms?\s+\d+\b", cleaned_question) and not has_room_range:
+        return False
+    terms = set(cleaned_question.split())
+    list_terms = {
+        "list", "listed", "name", "names", "occupant", "occupants",
+        "resident", "residents", "roster",
+    }
+    residence_terms = {"live", "living", "reside", "residing", "stay", "staying"}
+    asks_who_lives_there = (
+        bool(terms & {"who", "which"})
+        and bool(terms & residence_terms)
+    )
+    asks_for_roster = bool(terms & list_terms) or asks_who_lives_there
+    asks_about_eligibility = bool(
+        terms & {"eligible", "eligibility", "qualify", "qualification", "criteria"}
+    )
+    return (
+        "hostel" in terms
+        and bool(terms & {"student", "students"})
+        and asks_for_roster
+        and not asks_about_eligibility
+    )
+
+
+def _hostel_roster_context(question):
+    context = []
+    requested_range = _HOSTEL_QUERY_ROOM_RANGE.search(question)
+    for _, row in _HOSTEL_ROSTER_ROWS:
+        room_range = _HOSTEL_ROOM_RANGE.search(str(row["question"]))
+        if requested_range and (
+            not room_range
+            or int(room_range.group(1)) != int(requested_range.group(1))
+            or int(room_range.group(2)) != int(requested_range.group(2))
+        ):
+            continue
+        item = {
+            "category": row["category"],
+            "question": row["question"],
+            "answer": row["answer"],
+            "score": 1.0,
+        }
+        if row.get("url", ""):
+            item["source_url"] = row["url"]
+        if row.get("source", ""):
+            item["source"] = row["source"]
+        context.append(item)
+    return context
+
+
+def _format_hostel_roster_answer(context):
+    parts = [
+        "The posted NUST PNEC Boys Hostel board lists students by room.",
+        "",
+    ]
+    source_urls = []
+    has_faint_digits = False
+
+    for item in context:
+        question = str(item.get("question", ""))
+        room_range = _HOSTEL_ROOM_RANGE.search(question)
+        answer = str(item.get("answer", "")).strip()
+        first_room = re.search(r"\bRoom\s+\d{1,2}\s*:", answer, re.IGNORECASE)
+        if not room_range or not first_room:
+            continue
+
+        parts.append(
+            f"Rooms {room_range.group(1)} to {room_range.group(2)} "
+            f"({room_range.group(3)})"
+        )
+        entries = re.split(
+            r";\s*(?=Room\s+\d{1,2}\s*:)",
+            answer[first_room.start():],
+            flags=re.IGNORECASE,
+        )
+        parts.extend(
+            entry.strip().replace(";", ",")
+            for entry in entries
+            if entry.strip()
+        )
+
+        source_url = item.get("source_url", "")
+        if source_url and source_url not in source_urls:
+            source_urls.append(source_url)
+        source_text = f"{item.get('source', '')} {answer}".casefold()
+        has_faint_digits = has_faint_digits or "faint" in source_text
+
+    note_parts = []
+    if has_faint_digits:
+        note_parts.append("Some roll-number digits are faint in the source board.")
+    if source_urls:
+        note_parts.append("Source: " + ", ".join(source_urls))
+    if note_parts:
+        parts.extend(["", "Note: " + " ".join(note_parts)])
+
+    return "\n".join(parts).strip()
+
 
 def _requested_merit_years(query):
     """Constrain dated cutoff/list lookups, leaving formula questions alone."""
@@ -552,6 +675,19 @@ def retrieve_with_metadata(user_question, categories=None, top_k=5):
             return _copy_retrieval_metadata(cached, cache_hit=True)
         _retrieval_cache_misses += 1
 
+    if _is_hostel_roster_query(query) and _HOSTEL_ROSTER_ROWS:
+        roster_context = _hostel_roster_context(query)
+        result = {
+            "context": roster_context,
+            "normalized_query": normalized_query,
+            "score": 1.0 if roster_context else 0.0,
+            "lexical_overlap": 1.0 if roster_context else 0.0,
+            "confident": bool(roster_context),
+            "cache_hit": False,
+        }
+        _store_retrieval_cache(cache_key, result)
+        return _copy_retrieval_metadata(result)
+
     query_terms = set(normalized_query.split()) - _retrieval_stop_words
     candidate_indices = set()
     for term in query_terms:
@@ -846,7 +982,7 @@ def find_answer(
     use_gemini=True,
     use_llm_normalization=False,
 ):
-    def finish(reply, retrieval=None, categories=None):
+    def finish(reply, retrieval=None, categories=None, mode_override=None):
         if not include_metadata:
             return reply
         retrieval = retrieval or {
@@ -868,7 +1004,7 @@ def find_answer(
             for item in retrieval["context"]
         ]
         if retrieval["confident"]:
-            mode = (
+            mode = mode_override or (
                 "Gemini + FAQ"
                 if (use_gemini and gemini_client is not None)
                 else "Offline FAQ"
@@ -990,6 +1126,14 @@ def find_answer(
         top_k=max(1, int(top_k)),
     )
     retrieved_context = retrieval["context"]
+
+    if _is_hostel_roster_query(retrieval_question) and retrieved_context:
+        return finish(
+            _format_hostel_roster_answer(retrieved_context),
+            retrieval,
+            categories,
+            mode_override="Local FAQ",
+        )
 
     if not retrieved_context:
         years = _requested_merit_years(retrieval_question)
